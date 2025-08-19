@@ -1,0 +1,156 @@
+import logging
+import numpy as np
+import scipy as sp
+
+from functools import cached_property
+from pathlib import Path
+
+from dolfinx import fem, mesh
+from mpi4py import MPI
+
+
+# TV class handling exact TV regularization in 2D.
+class TV:
+    # Creates rectangular axis-aligned control grid of rectangular axis-aligned 
+    # discretization cells.
+    def __init__(self, xlim, ylim, nx, ny, log_dir_prefix,
+                 log_level=logging.INFO):
+        assert xlim.size == 2
+        assert ylim.size == 2
+        self._xlim = xlim
+        self._ylim = ylim
+        self._nx = nx
+        self._ny = ny
+        self._c_tv_tvh = np.sqrt(2.)
+
+        self._setup_logging(log_dir_prefix, log_level)
+        self._setup_mesh()
+        self._DG0 = fem.functionspace(self._mesh, ("DG", 0))
+
+    def _setup_logging(self, log_dir_prefix, log_level):
+        path = Path.cwd() / log_dir_prefix
+        path.mkdir(parents=True, exist_ok=True)
+        self._logger = logging.getLogger("tv")
+        self._log_file_handler = logging.FileHandler(
+            str(path / "tv.log"), mode="a"
+        )
+        self._log_file_handler.setLevel(log_level)
+        self._log_file_handler.setFormatter(
+            logging.Formatter('%(name)s:%(message)s')
+        )    
+        self._logger.addHandler(self._log_file_handler)            
+        self._logger.setLevel(log_level)
+        self._logger.propagate = False
+
+    def _setup_mesh(self):
+        pt_bottom_left = np.array([self._xlim[0], self._ylim[0]])
+        pt_top_right = np.array([self._xlim[1], self._ylim[1]])
+        self._mesh = mesh.create_rectangle(
+            MPI.COMM_WORLD,
+            points=((pt_bottom_left, pt_top_right)),
+            n=(self._nx, self._ny),
+            cell_type=mesh.CellType.quadrilateral
+        )
+        self._mesh.topology.create_connectivity(
+            self._mesh.topology.dim, self._mesh.topology.dim
+        )
+
+    def _create_f2s(self):
+        self._mesh.topology.create_connectivity(
+            self._mesh.topology.dim - 1, self._mesh.topology.dim
+        )
+        return self._mesh.topology.connectivity(
+            self._mesh.topology.dim - 1, self._mesh.topology.dim
+        )
+
+    def _create_s2f(self):
+        self._mesh.topology.create_connectivity(
+            self._mesh.topology.dim, self._mesh.topology.dim - 1
+        )
+        return self._mesh.topology.connectivity(
+            self._mesh.topology.dim, self._mesh.topology.dim - 1
+        )
+   
+    def _create_ido_csr(self):
+        facet_dim = 1
+        sqr_dim = 2
+        facets = mesh.locate_entities(
+            self._mesh, facet_dim, lambda x: np.full((x.shape[1],), True)
+        )
+        num_facets = facets.size
+        bnd_facets = mesh.locate_entities_boundary(
+            self._mesh, facet_dim, lambda x: np.full((x.shape[1],), True)
+        )
+        int_facets = np.delete(np.arange(num_facets), bnd_facets)
+        num_int_facets = int_facets.size        
+        ido_h = self._mesh.h(facet_dim, int_facets)
+        ido_row_idx = np.repeat(np.arange(num_int_facets), 2).astype(np.int32)
+        ido_col_idx = np.zeros((2*num_int_facets,), dtype=np.int32)
+        ido_val = np.tile(np.array([1.,-1.]), num_int_facets) \
+            * np.repeat(ido_h, 2)
+        for i, f in enumerate(int_facets):
+            sqr_dofs = fem.locate_dofs_topological(
+                self._DG0, sqr_dim, np.array(self._f2s.links(f).tolist())
+            )
+            ido_col_idx[2*i:2*i+2] = sqr_dofs[:]
+            assert sqr_dofs.size == 2
+        return sp.sparse.csr_array((ido_val, (ido_row_idx, ido_col_idx)))
+
+    def _create_bdo_csr(self):
+        facet_dim = 1
+        sqr_dim = 2
+        bnd_facets = mesh.locate_entities_boundary(
+            self._mesh, facet_dim, lambda x: np.full((x.shape[1],), True)
+        )
+        bdo_h = self._mesh.h(facet_dim, bnd_facets)
+        num_bnd_facets = bnd_facets.size
+        bdo_row_idx = np.arange(num_bnd_facets).astype(np.int32)
+        bdo_col_idx = np.zeros((num_bnd_facets,), dtype=np.int32)
+        bdo_val = bdo_h
+        for i, f in enumerate(bnd_facets):
+            sqr_dofs = fem.locate_dofs_topological(
+                self._DG0, sqr_dim, np.array(self._f2s.links(f).tolist())
+            )
+            assert sqr_dofs.size == 1
+            bdo_col_idx[i] = sqr_dofs[:]
+        return sp.sparse.csr_array((bdo_val, (bdo_row_idx, bdo_col_idx)))        
+
+    @cached_property
+    # facets (edges) to squares map
+    def _f2s(self):
+        return self._create_f2s()
+
+    @cached_property
+    # squares to facets (edges) map
+    def _s2f(self):
+        return self._create_s2f()
+
+    @cached_property
+    # interior differences operator
+    def _ido_csr(self):
+        return self._create_ido_csr()
+    
+    @cached_property
+    # boundary differences operator
+    def _bdo_csr(self):
+        return self._create_bdo_csr()    
+
+    def _eval_interior_differences(self, w_vec):
+        return self._ido_csr @ w_vec
+
+    def _eval_boundary_differences(self, w_vec):
+        return self._bdo_csr @ w_vec
+    
+    # scale_tv_int = True indicates that the interior facets are scaled by one
+    #     over c_tv_tvh. This makes sense when using TVh to approximate the
+    #     true value of TV for fine enough grids to make the exact TV
+    #     contribution vanish for fine enough grids.
+    # bnd = True indicates that TV of the boundary is computed assuming 
+    #     homogeneous Dirichlet boundary data.
+    def _eval_tv(self, w_vec, scale_tv_int=False, bnd=False):
+        tv_int = np.linalg.norm(self._eval_interior_differences(w_vec), 1)
+        tv_bnd = 0.
+        if bnd:
+            tv_bnd = np.linalg.norm(self._eval_boundary_differences(w_vec), 1)
+        scale_int = self._c_tv_tvh**-1 if scale_tv_int else 1.
+        return scale_int * tv_int + tv_bnd
