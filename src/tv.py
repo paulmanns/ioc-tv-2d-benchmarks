@@ -13,8 +13,8 @@ from mpi4py import MPI
 class TV:
     # Creates rectangular axis-aligned control grid of rectangular axis-aligned 
     # discretization cells.
-    def __init__(self, xlim, ylim, nx, ny, log_dir_prefix,
-                 log_level=logging.INFO):
+    def __init__(self, xlim, ylim, nx, ny,
+                 dir_prefix=".", log_level=logging.INFO):
         assert xlim.size == 2
         assert ylim.size == 2
         self._xlim = xlim
@@ -22,21 +22,24 @@ class TV:
         self._nx = nx
         self._ny = ny
         self._c_tv_tvh = np.sqrt(2.)
+        self._dir_prefix = dir_prefix
 
-        self._setup_logging(log_dir_prefix, log_level)
+        self._setup_logging(dir_prefix, log_level)
         self._setup_mesh()
         self._DG0 = fem.functionspace(self._mesh, ("DG", 0))
 
     def _setup_logging(self, log_dir_prefix, log_level):
         path = Path.cwd() / log_dir_prefix
         path.mkdir(parents=True, exist_ok=True)
-        self._logger = logging.getLogger("tv")
+        self._logger = logging.getLogger("tve")
         self._log_file_handler = logging.FileHandler(
-            str(path / "tv.log"), mode="a"
+            str(path / "tve.log"), mode="a"
         )
         self._log_file_handler.setLevel(log_level)
         self._log_file_handler.setFormatter(
-            logging.Formatter('%(name)s:%(message)s')
+            logging.Formatter(
+                '%(asctime)s:%(name)s:%(message)s', datefmt='%Y-%m-%d %H:%M:%S'
+            )
         )    
         self._logger.addHandler(self._log_file_handler)            
         self._logger.setLevel(log_level)
@@ -72,6 +75,7 @@ class TV:
         )
    
     def _create_ido_csr(self):
+        self._logger.info("Assembling interior differences operator ...")
         facet_dim = 1
         sqr_dim = 2
         facets = mesh.locate_entities(
@@ -94,9 +98,16 @@ class TV:
             )
             ido_col_idx[2*i:2*i+2] = sqr_dofs[:]
             assert sqr_dofs.size == 2
-        return sp.sparse.csr_array((ido_val, (ido_row_idx, ido_col_idx)))
+        ido_csr = sp.sparse.csr_matrix((ido_val, (ido_row_idx, ido_col_idx)))
+
+        path = Path.cwd() / self._dir_prefix
+        path.mkdir(parents=True, exist_ok=True)
+        sp.sparse.save_npz(str(path / "ido_csr.npz"), ido_csr)
+        self._logger.info("Assembling interior differences operator done.")
+        return ido_csr
 
     def _create_bdo_csr(self):
+        self._logger.info("Assembling boundary differences operator ...")
         facet_dim = 1
         sqr_dim = 2
         bnd_facets = mesh.locate_entities_boundary(
@@ -113,7 +124,13 @@ class TV:
             )
             assert sqr_dofs.size == 1
             bdo_col_idx[i] = sqr_dofs[:]
-        return sp.sparse.csr_array((bdo_val, (bdo_row_idx, bdo_col_idx)))        
+        bdo_csr = sp.sparse.csr_matrix((bdo_val, (bdo_row_idx, bdo_col_idx)))
+
+        path = Path.cwd() / self._dir_prefix
+        path.mkdir(parents=True, exist_ok=True)
+        sp.sparse.save_npz(str(path / "bnd_csr.npz"), bdo_csr)
+        self._logger.info("Assembling boundary differences operator done.")
+        return bdo_csr
 
     @cached_property
     # facets (edges) to squares map
@@ -145,9 +162,9 @@ class TV:
     #     over c_tv_tvh. This makes sense when using TVh to approximate the
     #     true value of TV for fine enough grids to make the exact TV
     #     contribution vanish for fine enough grids.
-    # bnd = True indicates that TV of the boundary is computed assuming 
-    #     homogeneous Dirichlet boundary data.
-    def _eval_tv(self, w_vec, scale_tv_int=False, bnd=False):
+    # bnd = True indicates that TV of the boundary is computed and added to the
+    #     TV term assuming homogeneous Dirichlet boundary data.
+    def eval_tv(self, w_vec, scale_tv_int=False, bnd=False):
         tv_int = np.linalg.norm(self._eval_interior_differences(w_vec), 1)
         tv_bnd = 0.
         if bnd:
