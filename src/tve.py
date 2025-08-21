@@ -1,6 +1,5 @@
 import logging
 import numpy as np
-
 from functools import cached_property
 from pathlib import Path
 from scipy.sparse import csr_matrix, save_npz
@@ -10,7 +9,9 @@ from dolfinx import fem, mesh
 from mpi4py import MPI
 
 
-# TV class handling exact TV regularization in 2D.
+# TVe class handling exact TV regularization in 2D using rectangular grid cells.
+# Exact TV regularization has anisotropic effects due to the geometry of the
+# discretization cells.
 class TVe:
     # Creates rectangular axis-aligned control grid of rectangular axis-aligned 
     # discretization cells.
@@ -167,7 +168,7 @@ class TVe:
     #     contribution vanish for fine enough grids.
     # bnd = True indicates that TV of the boundary is computed and added to the
     #     TV term assuming homogeneous Dirichlet boundary data.
-    def eval_tv(self, w_vec, scale_tv_int=False, bnd=False):
+    def eval_tve(self, w_vec, scale_tv_int=False, bnd=False):
         tv_int = np.linalg.norm(self._eval_interior_differences(w_vec), 1)
         tv_bnd = 0.
         if bnd:

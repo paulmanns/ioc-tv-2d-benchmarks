@@ -156,55 +156,7 @@ class TVh:
                    self._DG0.tabulate_dof_coordinates()[:,:2], delimiter=",")        
         self._logger.info("Assembling qlcp model done.")
 
-        return qclp, phi
-    
-    def _create_ctrl2mesh_mat(self):
-        dg0_coarse = self._DG0.tabulate_dof_coordinates()[:,:2]
-        hx = (self._tve._xlim.max() - self._tve._xlim.min()) / self._nx
-        hy = (self._tve._ylim.max() - self._tve._ylim.min()) / self._ny        
-
-        n_fine = self._tve._nx * self._tve._ny
-        n_coarse = self._nx * self._ny
-        n_fine_per_coarse = (self._tve._nx // self._nx) \
-            * (self._tve._ny // self._ny)
-        
-        TC_row_idx = np.zeros((n_fine,), dtype=np.int32)
-        TC_col_idx = np.zeros((n_fine,), dtype=np.int32)
-        TC_vals = np.zeros((n_fine,))
-        c = 0
-        TOL = 1e-9
-        for coarse_dof in range(n_coarse):
-            ctr = dg0_coarse[coarse_dof]
-            ctrl_cells = mesh.locate_entities(
-                self._tve._mesh,
-                self._tve._mesh.topology.dim,
-                lambda x: np.logical_and(
-                    np.abs(x[0] - ctr[0]) <= .5 * hx + TOL,
-                    np.abs(x[1] - ctr[1]) <= .5 * hy + TOL
-                )
-            )
-            ctrl_dofs = fem.locate_dofs_topological(
-                self._tve._DG0,
-                self._tve._mesh.topology.dim,
-                ctrl_cells
-            )
-            TC_row_idx[c:c + ctrl_dofs.size] = coarse_dof
-            TC_col_idx[c:c + ctrl_dofs.size] = ctrl_dofs
-            TC_vals[c:c + ctrl_dofs.size] = n_fine_per_coarse**-1
-            c += ctrl_dofs.size
-            assert ctrl_dofs.size == n_fine_per_coarse
-
-        ctrl2mesh_mat = csr_matrix(
-            (TC_vals, (TC_row_idx, TC_col_idx)),
-            shape=(n_coarse, n_fine)
-        )
-
-        assert np.allclose(np.sum(ctrl2mesh_mat, 1), np.ones((n_coarse,)))
-        assert np.allclose(
-            np.sum(ctrl2mesh_mat, 0),
-            np.full((n_fine,), n_fine_per_coarse**-1))
-
-        return ctrl2mesh_mat
+        return qclp, phi   
 
     @cached_property
     def _MDGRT(self):
@@ -215,8 +167,8 @@ class TVh:
         return self._create_qclp_model()
 
     @cached_property
-    def _ctrl2mesh_mat(self):
-        return self._create_ctrl2mesh_mat()
+    def _tau2h_mat(self):
+        return utility.DG0DG0DofMap(self._tve._DG0, self._DG0).f2c
 
     # w_vec is expected to be an array whose size matches the number of DG0 dofs
     #     in the object tve of class TV that is passed to the constructor.
@@ -226,7 +178,7 @@ class TVh:
         tvh_int = 0. # TODO: CALL OPTIMIZATION PROBLEM!
 
         qclp, phi = self._qclp_model
-        w_vec_red = self._ctrl2mesh_mat @ w_vec
+        w_vec_red = self._tau2h_mat @ w_vec
         qclp.setObjective(
             np.transpose(w_vec_red @ self._MDGRT) @ phi,
             sense=grb.GRB.MAXIMIZE
@@ -234,7 +186,7 @@ class TVh:
         qclp.optimize()
         assert qclp.Status == grb.GRB.OPTIMAL
         tvh_int = qclp.getObjective().getValue()
-        Mdivphi = self._ctrl2mesh_mat.T @ self._MDGRT @ phi.x
+        Mdivphi = self._tau2h_mat.T @ self._MDGRT @ phi.x
 
         tv_bnd = 0.
         if bnd:

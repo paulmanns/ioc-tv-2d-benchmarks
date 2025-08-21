@@ -226,14 +226,10 @@ class TRS:
                 self._tvh.eval_tvh(wtrial_vec, self._bnd)[0])
             )
         obj = self._ilp.getObjective().getValue() - self.reg_offset
-        
-        print(self._d.x)
-
-
         return obj, self._d.x
     
 #TODO: scaling
 #TODO: add cuts
 #TODO: add primal heuristic
-#TODO: 
+#TODO: pass tv and tvh through 
 

@@ -1,7 +1,9 @@
 import numpy as np
+import scipy as sp
 
 from dolfinx import fem, mesh
 from scipy.sparse import csr_matrix
+from scipy.spatial.distance import cdist
 
 
 def assemble_vec(a):
@@ -18,9 +20,18 @@ def assemble_csr(a, bcs=[]):
     return csr_matrix(A.getValuesCSR()[::-1], shape=A.size)
 
 
+# only works correctly if the meshes underlying the function spaces coincide
+def interpolate_vec2vec(vec, V_src, V_dst):
+    f_V1 = fem.Function(V_src)
+    f_V1.x.array[:] = vec
+    f_V2 = fem.Function(V_dst)
+    f_V2.interpolate(f_V1)
+    return f_V2.x.array
+
+
 class RT0RectangleDofMap:
-    # It is assumed that the passed function space is created on a rectangular
-    # mesh (created with dolfinx.mesh.create_rectangle).
+    # It is assumed that the passed RT0 function space is created on a
+    # rectangular mesh (created with dolfinx.mesh.create_rectangle).
     def __init__(self, RT0):
         facet_dim = 1
         facets = mesh.locate_entities(
@@ -40,3 +51,96 @@ class RT0RectangleDofMap:
         )
         self.dof_list = RT0.dofmap.list
         self.dof_h = facet2dof_mat @ h_facets
+
+
+class DG0ImageDofMap:
+    def __init__(self, DG0):
+        ctrs = DG0.tabulate_dof_coordinates()[:,:2]
+        n_pixel = ctrs.shape[0]
+        midpoints_m10 = np.zeros((n_pixel, 2))
+        midpoints_m10[:,0] = -ctrs[:,1]
+        midpoints_m10[:,1] =  ctrs[:,0]
+        permutation = np.lexsort(np.rot90(midpoints_m10))
+        self.dg02img = csr_matrix(
+            (np.ones(n_pixel), (np.arange(n_pixel), permutation))
+        )
+        self.img2dg0 = np.transpose(self.dg02img)
+
+
+# Maps dofs (grid cell centers) of DG0 function space on fine mesh to dofs (grid
+# cell centers) of DG0 function space on coarse mesh. It is assumed that every
+# grid cell of the coarse mesh consists of the same number grid cells of the
+# fine mesh.
+class DG0DG0DofMap:
+    def __init__(self, DG0_fine, DG0_coarse):
+        ctrs_coarse = DG0_coarse.tabulate_dof_coordinates()[:,:2]
+        ctrs_fine = DG0_fine.tabulate_dof_coordinates()[:,:2]
+        n_dofs_coarse = ctrs_coarse.shape[0]
+        n_dofs_fine = ctrs_fine.shape[0]
+        assert n_dofs_fine % n_dofs_coarse == 0
+        n_fine_per_coarse = n_dofs_fine // n_dofs_coarse
+
+        c2f_row_idx = np.arange(n_dofs_fine)
+        c2f_col_idx = np.empty(n_dofs_fine, dtype=np.int32)  
+        c2f_vals = np.ones(n_dofs_fine)
+
+        # The command
+        #   c2f_col_idx = np.argmin(cdist(ctrs_fine, ctrs_coarse), axis=1)
+        # may allocate too much memory.
+        for i in range(n_dofs_coarse):
+            si = i * n_fine_per_coarse
+            ei = (i + 1) * n_fine_per_coarse
+            c2f_col_idx[si:ei] = np.argmin(
+                cdist(ctrs_fine[si:ei,:], ctrs_coarse),
+                axis=1
+            )
+        assert (c2f_col_idx < n_dofs_coarse).all()
+        assert (c2f_col_idx >= 0).all()
+
+        # coarse to fine map
+        self.c2f = csr_matrix(
+            (c2f_vals, (c2f_row_idx, c2f_col_idx)),
+            shape=(n_dofs_fine, n_dofs_coarse)
+        )
+        
+        # fine to coarse map
+        self.f2c = csr_matrix(
+            (c2f_vals / n_fine_per_coarse, (c2f_col_idx, c2f_row_idx)),
+            shape=(n_dofs_coarse, n_dofs_fine)
+        )
+
+        assert np.isclose(
+            np.linalg.norm(np.ones((n_dofs_fine,)) - self.c2f.sum(axis=1).flatten()), 0.)
+        assert np.isclose(
+            np.linalg.norm(np.ones(n_dofs_coarse) - self.f2c.sum(axis=1).flatten()), 0.)
+        
+        
+def fd_check(opt, g_vec, w_vec):
+    loh = [1e-1,1e-2,1e-3,1e-4,1e-5,1e-6,1e-7,1e-8,1e-9,1e-10]
+    log = np.zeros((g_vec.size, len(loh)))
+    assert g_vec.shape == w_vec.shape
+    jn, un = opt.fu(w_vec)
+    wh_vec = w_vec.copy()
+    for i, h in enumerate(loh):
+        print("FD check, h = %.2e" % h)
+        for j in range(g_vec.size):
+            if j % 10000 == 0:
+                print("%8u of %8u" % (j, g_vec.size))
+            tmp = wh_vec[j]
+            wh_vec[j] += h
+            jh, uh = opt.fu(wh_vec)
+            log[j, i] = (jh - jn) / h
+            wh_vec[j] = tmp
+
+    for i in range(len(loh)):
+        print("%2u   %.4e   %.4e   %.4e" % (
+            i,
+            np.linalg.norm(log[:, i] - g_vec),
+            np.linalg.norm(g_vec), 
+            np.linalg.norm(log[:, i]))
+        )
+
+    assert np.isclose(sp.sparse.linalg.norm(
+        sp.sparse.identity(w_vec.size, format="csr") \
+            - opt._pde_w_dof_map.f2c @ opt._pde_w_dof_map.c2f
+    ), 0.)
