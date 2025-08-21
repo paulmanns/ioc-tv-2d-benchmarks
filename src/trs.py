@@ -5,7 +5,7 @@ import math
 import time
 from pathlib import Path
 
-import tv
+import src.tve as tve
 import tvh
 
 # Solver for trust-region subproblem.

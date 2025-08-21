@@ -1,6 +1,5 @@
 import logging
 import numpy as np
-
 from functools import cached_property
 from pathlib import Path
 from scipy.sparse import csr_matrix
@@ -15,9 +14,8 @@ from dolfinx import fem, mesh
 from mpi4py import MPI
 
 # imports from this package
-import utility
-
-from tv import TV
+import src.utility as utility
+from src.tve import TVe
 
 
 # TVh class handling TVh regularization in 2D. The theory is laid out in
@@ -51,7 +49,7 @@ class TVh:
     # Creates rectangular axis-aligned control grid of rectangular axis-aligned 
     # discretization cells.
     def __init__(self, tve, nx, ny, dir_prefix=".", log_level=logging.INFO):
-        assert isinstance(tve, TV)
+        assert isinstance(tve, TVe)
         self._tve = tve
         self._nx = nx
         self._ny = ny
@@ -121,13 +119,6 @@ class TVh:
         qclp.addConstr(phi[bnd_facet_dofs] == 0.)
 
         dof_map = utility.RT0RectangleDofMap(self._RT0)
-        path = Path.cwd() / self._dir_prefix
-        path.mkdir(parents=True, exist_ok=True)
-        np.savetxt(str(path / "tvh_dof_list.csv"), dof_map.dof_list, delimiter=",")
-        np.savetxt(str(path / "tvh_dof_h.csv"), dof_map.dof_h, delimiter=",")
-        np.savetxt(str(path / "tvh_dof_ctrs.csv"), 
-                   self._DG0.tabulate_dof_coordinates()[:,:2], delimiter=",")
-
         dofs_0 = dof_map.dof_list[:,0]
         dofs_0_h = dof_map.dof_h[dofs_0]
         dofs_1 = dof_map.dof_list[:,1]
@@ -155,6 +146,14 @@ class TVh:
         )        
         qclp.setParam("LogToConsole", 0)
         qclp.setParam("OutputFlag", 0)
+
+        path = Path.cwd() / self._dir_prefix
+        path.mkdir(parents=True, exist_ok=True)
+        np.savetxt(str(path / "tvh_dof_list.csv"),
+                   dof_map.dof_list, delimiter=",")
+        np.savetxt(str(path / "tvh_dof_h.csv"), dof_map.dof_h, delimiter=",")
+        np.savetxt(str(path / "tvh_cell_ctrs.csv"), 
+                   self._DG0.tabulate_dof_coordinates()[:,:2], delimiter=",")        
         self._logger.info("Assembling qlcp model done.")
 
         return qclp, phi

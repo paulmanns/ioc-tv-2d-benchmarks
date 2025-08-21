@@ -1,16 +1,17 @@
 import logging
 import numpy as np
-import scipy as sp
 
 from functools import cached_property
 from pathlib import Path
+from scipy.sparse import csr_matrix, save_npz
 
+# dolfinx-related imports
 from dolfinx import fem, mesh
 from mpi4py import MPI
 
 
 # TV class handling exact TV regularization in 2D.
-class TV:
+class TVe:
     # Creates rectangular axis-aligned control grid of rectangular axis-aligned 
     # discretization cells.
     def __init__(self, xlim, ylim, nx, ny,
@@ -98,11 +99,11 @@ class TV:
             )
             ido_col_idx[2*i:2*i+2] = sqr_dofs[:]
             assert sqr_dofs.size == 2
-        ido_csr = sp.sparse.csr_matrix((ido_val, (ido_row_idx, ido_col_idx)))
+        ido_csr = csr_matrix((ido_val, (ido_row_idx, ido_col_idx)))
 
         path = Path.cwd() / self._dir_prefix
         path.mkdir(parents=True, exist_ok=True)
-        sp.sparse.save_npz(str(path / "tve_ido_csr.npz"), ido_csr)
+        save_npz(str(path / "tve_ido_csr.npz"), ido_csr)
         np.savetxt(str(path / "tve_cell_ctrs.csv"), 
                    self._DG0.tabulate_dof_coordinates()[:,:2], delimiter=",")        
         self._logger.info("Assembling interior differences operator done.")
@@ -126,11 +127,11 @@ class TV:
             )
             assert sqr_dofs.size == 1
             bdo_col_idx[i] = sqr_dofs[:]
-        bdo_csr = sp.sparse.csr_matrix((bdo_val, (bdo_row_idx, bdo_col_idx)))
+        bdo_csr = csr_matrix((bdo_val, (bdo_row_idx, bdo_col_idx)))
 
         path = Path.cwd() / self._dir_prefix
         path.mkdir(parents=True, exist_ok=True)
-        sp.sparse.save_npz(str(path / "tve_bnd_csr.npz"), bdo_csr)
+        save_npz(str(path / "tve_bnd_csr.npz"), bdo_csr)
         self._logger.info("Assembling boundary differences operator done.")
         return bdo_csr
 
