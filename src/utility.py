@@ -86,7 +86,7 @@ class DG0DG0DofMap:
 
         # The command
         #   c2f_col_idx = np.argmin(cdist(ctrs_fine, ctrs_coarse), axis=1)
-        # may allocate too much memory.
+        # may allocate too much memory at once.
         for i in range(n_dofs_coarse):
             si = i * n_fine_per_coarse
             ei = (i + 1) * n_fine_per_coarse

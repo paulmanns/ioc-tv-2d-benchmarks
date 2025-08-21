@@ -1,12 +1,8 @@
 import logging
 import numpy as np
 import gurobipy as grb
-import math
 import time
 from pathlib import Path
-
-import src.tve as tve
-import tvh
 
 # Solver for trust-region subproblem.
 class TRS:
@@ -231,5 +227,5 @@ class TRS:
 #TODO: scaling
 #TODO: add cuts
 #TODO: add primal heuristic
-#TODO: pass tv and tvh through 
+#TODO: pass tv and tvh through opt?
 

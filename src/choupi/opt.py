@@ -2,7 +2,6 @@ import cv2
 import imageio.v3 as iio
 import logging
 import numpy as np
-import scipy as sp
 from functools import cached_property
 from pathlib import Path
 
@@ -156,6 +155,14 @@ class Opt:
     @cached_property
     def alpha_normalized(self):
         return self._alpha * self._w_scal
+    
+    @cached_property
+    def max_l1_difference(self):
+        return self._w_scal**-1 * (self._xlim.max() - self._xlim.min()) *\
+            (self._xlim.max() - self._xlim.min())
+    
+    def save_w(self, w_vec, fn):
+        self._save_w_normalized_as_png_img(self._w_scal * w_vec, fn)
 
     def c_from_grad(self, grad):
         return grad
