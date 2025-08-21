@@ -170,16 +170,16 @@ class TVh:
         TC_row_idx = np.zeros((n_fine,), dtype=np.int32)
         TC_col_idx = np.zeros((n_fine,), dtype=np.int32)
         TC_vals = np.zeros((n_fine,))
-        
         c = 0
+        TOL = 1e-9
         for coarse_dof in range(n_coarse):
             ctr = dg0_coarse[coarse_dof]
             ctrl_cells = mesh.locate_entities(
                 self._tve._mesh,
                 self._tve._mesh.topology.dim,
                 lambda x: np.logical_and(
-                    np.abs(x[0] - ctr[0]) <= .5 * hx,
-                    np.abs(x[1] - ctr[1]) <= .5 * hy
+                    np.abs(x[0] - ctr[0]) <= .5 * hx + TOL,
+                    np.abs(x[1] - ctr[1]) <= .5 * hy + TOL
                 )
             )
             ctrl_dofs = fem.locate_dofs_topological(
@@ -233,6 +233,7 @@ class TVh:
         qclp.optimize()
         assert qclp.Status == grb.GRB.OPTIMAL
         tvh_int = qclp.getObjective().getValue()
+        Mdivphi = self._ctrl2mesh_mat.T @ self._MDGRT @ phi.x
 
         tv_bnd = 0.
         if bnd:
@@ -242,4 +243,4 @@ class TVh:
             tv_bnd = np.linalg.norm(
                 self._tve._eval_boundary_differences(w_vec), 1
             )
-        return tvh_int + tv_bnd
+        return tvh_int + tv_bnd, Mdivphi

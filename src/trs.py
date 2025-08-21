@@ -40,9 +40,9 @@ class TRS:
         self._setup_logging(dir_prefix, log_level)
 
         # Constants for control flow of subproblem solver.
-        self.MIN_ACCEPTABLE_TIME = 180
-        self.LARGE_DELTA_MAX_ACCEPTABLE_TIME = 240
-        self.SMALL_DELTA_ACCEPTABLE_TIME = 3600
+        self.MIN_TIME = 180
+        self.MIN_DELTA_FOR_EARLY_TERMINATION = 8
+        self.MIN_ACCEPTABLE_TIME_FOR_LARGE_DELTA = 300
 
         # Create subproblem Gurobi model.
         self.setup_ilp()
@@ -94,7 +94,7 @@ class TRS:
         self._tv_int_slack = self._ilp.addMVar(
             n_tv_int_slack,
             obj=np.zeros((n_tv_int_slack,)).tolist(),
-            vtype=grb.GRB.INTEGER
+            vtype=grb.GRB.CONTINUOUS
         )        
         self._ilp.addConstr(
              self._tve._ido_csr @ (self._d + self._w_vec) <= self._tv_int_slack
@@ -107,26 +107,26 @@ class TRS:
         )        
 
         # TV contribution on the boundary of the domain for Dirichlet boundary
+        self.V_bnd = self._ilp.addVar(
+            obj=1., lb=0., vtype=grb.GRB.CONTINUOUS
+        )        
         if self._bnd:
-            self.V_bnd = self._ilp.addVar(
-                obj=1., lb=0., vtype=grb.GRB.CONTINUOUS
-            )
             n_tv_bnd_slack = self._tve._bdo_csr.shape[0]
-            self.tv_bnd_slack = self._ilp.addMVar(
+            self._tv_bnd_slack = self._ilp.addMVar(
                 n_tv_bnd_slack,
                 obj=np.zeros((n_tv_bnd_slack,)).tolist(),
-                vtype=grb.GRB.INTEGER
+                vtype=grb.GRB.CONTINUOUS
             )        
             self._ilp.addConstr(
                  self._tve._bdo_csr @ (self._d + self._w_vec)
-                    <= self.tv_bnd_slack
+                    <= self._tv_bnd_slack
             )
             self._ilp.addConstr(
                 -self._tve._bdo_csr @ (self._d + self._w_vec)
-                    <= self.tv_bnd_slack
+                    <= self._tv_bnd_slack
             )
             self._ilp.addConstr(
-                grb.quicksum(self.tv_bnd_slack) <= self.V_bnd
+                grb.quicksum(self._tv_bnd_slack) <= self.V_bnd
             )
 
         if self._cuts:
@@ -138,16 +138,17 @@ class TRS:
     
     def incb_early_termination_handler(self, model, where):
         if where == grb.GRB.Callback.MIP \
-            and time.time() - self.start_time >= self.MIN_ACCEPTABLE_TIME:
-            if self._Delta > 16:
-                if time.time() - self.start_time >= self.LARGE_DELTA_MAX_ACCEPTABLE_TIME:
+            and time.time() - self.start_time >= self.MIN_TIME:
+            if self._Delta > self.MIN_DELTA_FOR_EARLY_TERMINATION:
+                if time.time() - self.start_time >= self.MIN_ACCEPTABLE_TIME_FOR_LARGE_DELTA:
                     objbst = model.cbGet(grb.GRB.Callback.MIP_OBJBST)
                     objbnd = model.cbGet(grb.GRB.Callback.MIP_OBJBND)
                     pred_bst = -(objbst - self.reg_offset)
                     pred_bnd = -(objbnd - self.reg_offset)           
-                    if np.abs(objbst - objbnd) / np.abs(objbst) <= 1. and pred_bnd > 1e-7 and pred_bst > 1e-7:
+                    if np.abs(objbst - objbnd) / np.abs(objbst) <= 1. \
+                        and pred_bnd > 1e-7 and pred_bst > 1e-7:
                         model.terminate()
-            elif time.time() - self.start_time >= self.SMALL_DELTA_ACCEPTABLE_TIME:
+            else:
                 objbst = model.cbGet(grb.GRB.Callback.MIP_OBJBST)
                 objbnd = model.cbGet(grb.GRB.Callback.MIP_OBJBND)     
                 pred_bst = -(objbst - self.reg_offset)
@@ -160,29 +161,30 @@ class TRS:
 
     def tvh_cb(self, model, where):
         if where == grb.GRB.Callback.MIPSOL:
-            d_vec = model.cbGetSolution(self.d)
+            d_vec = model.cbGetSolution(self._d)
             V_int_sca = model.cbGetSolution(self.V_int)
+            V_bnd_sca = model.cbGetSolution(self.V_bnd)
             wtrial_vec = self._w_vec + d_vec
-            tvh_, Mdivphi = self.opt.regh_full(wtrial_vec, 0, 0, self.tvh_ctr)
-            assert np.isclose(tvh_, Mdivphi @ wtrial_vec)
+            tvh_, Mdivphi = self._tvh.eval_tvh(wtrial_vec, self._bnd)
+            assert np.isclose(tvh_, Mdivphi @ wtrial_vec + V_bnd_sca)
 
-            if (tvh_ - V_int_sca) / V_int_sca >= 0.:
-                model.cbLazy(Mdivphi @ self.d <= self.V_int - Mdivphi @ self.w_vec)
-                model.cbSetSolution(self.d, d_vec)
-                model.cbSetSolution(self.dslack, np.abs(d_vec))
+            if (V_int_sca > 0. and (tvh_ - V_int_sca) / V_int_sca >= 0.) \
+                or (V_int_sca == 0. and tvh_ > 0.):
+                model.cbLazy(Mdivphi @ self._d <= self.V_int - Mdivphi @ self._w_vec)
+                model.cbSetSolution(self._d, d_vec)
+                model.cbSetSolution(self._d_slack, np.abs(d_vec))
                 model.cbSetSolution(
-                    self._tv_int_slack, np.abs(self.opt.D_csr @ wtrial_vec)
+                    self._tv_int_slack, np.abs(self._tve._ido_csr @ wtrial_vec)
                 )
                 model.cbSetSolution(self.V_int, tvh_)
                 model.cbSetSolution(self.V_bnd, 0.)
                 model.cbUseSolution()
-                self.opt.logger.debug(
-                    "Subsolver:added tvh constraint at ctr %d." % self.tvh_ctr
-                )
-                self.opt.logger.debug("Subsolver:tvh constraint   %.5e  <=  %.5e ; %.5e" 
-                      % (Mdivphi @ self.w_vec + Mdivphi @ d_vec, V_int_sca,
-                         V_int_sca - (Mdivphi @ self.w_vec + Mdivphi @ d_vec)))
-            self.obj_ = self.c_vec @ d_vec + np.max([V_int_sca, tvh_]) - self.reg_offset
+                self._logger.info("Added tvh constraint at ctr %d." 
+                                  % self.tvh_ctr)
+                self._logger.info("tvh constraint   %.5e  <=  %.5e" 
+                    % (Mdivphi @ self._w_vec + Mdivphi @ d_vec, V_int_sca))
+                self._logger.info("tvh constraint viol     =  %.5e"
+                    % (V_int_sca - (Mdivphi @ self._w_vec + Mdivphi @ d_vec)))
             self.tvh_ctr += 1
         self.incb_early_termination_handler(model, where)
 
@@ -200,6 +202,8 @@ class TRS:
         if self._cuts:
             self._logger.info("_cuts==True but feature not implemented yet.")
 
+        self.tvh_ctr = 0
+
         if self._tvh is not None:
             self.start_time = time.time()
             self._ilp.Params.LazyConstraints = 1
@@ -211,29 +215,29 @@ class TRS:
             self.end_time = time.time()   
 
         self.reg_offset = reg_offset
-        self.tvh_ctr = 1
-        self.obj_ = 0
 
         if self._tvh is not None:
             self._logger.info(
                 "TV/c   =  %.2e" % (self.V_int.x + self.V_bnd.x)
             )
-            wtrial_vec = np.rint(self._w_vec + self.d.x)
+            wtrial_vec = np.rint(self._w_vec + self._d.x)
             self._logger.info(
-                "TVh    =  %.2e" % (self._tvh.eval_tvh(wtrial_vec, self._bnd))
+                "TVh    =  %.2e" % (self._tvh.eval_tvh(wtrial_vec, self._bnd)[0])
             )
-        obj = self._ilp.getObjective().getValue() - self.reg_offset           
-        return obj, self.d.x
+        obj = self._ilp.getObjective().getValue() - self.reg_offset
+        
+        print(self._d.x)
+
+
+        return obj, self._d.x
     
 #TODO: scaling
-
-
-
 from dolfinx import fem
 
 tve = tv.TV(np.array([0., 1.]), np.array([-1., 1.]), 24, 32, ".")
 tvh = tvh.TVh(tve, 6, 8, ".")
 fun = fem.Function(tve._DG0)
-c = np.ones(fun.x.array.shape)
-w = np.random.random(fun.x.array.shape)
-trs_ = TRS(c, w, 4, 0, 2, tve, tvh)
+c = 2. * np.random.random(fun.x.array.shape) - 1.
+w = np.ones(fun.x.array.shape)
+trs_ = TRS(c, w, 24, 0, 2, tve, tvh, bnd=True)
+trs_.solve(0, 0, 0.)
