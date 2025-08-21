@@ -123,8 +123,10 @@ class TVh:
         dof_map = utility.RT0RectangleDofMap(self._RT0)
         path = Path.cwd() / self._dir_prefix
         path.mkdir(parents=True, exist_ok=True)
-        np.savetxt(str(path / "dof_list.csv"), dof_map.dof_list, delimiter=",")
-        np.savetxt(str(path / "dof_h.csv"), dof_map.dof_h, delimiter=",")
+        np.savetxt(str(path / "tvh_dof_list.csv"), dof_map.dof_list, delimiter=",")
+        np.savetxt(str(path / "tvh_dof_h.csv"), dof_map.dof_h, delimiter=",")
+        np.savetxt(str(path / "tvh_dof_ctrs.csv"), 
+                   self._DG0.tabulate_dof_coordinates()[:,:2], delimiter=",")
 
         dofs_0 = dof_map.dof_list[:,0]
         dofs_0_h = dof_map.dof_h[dofs_0]

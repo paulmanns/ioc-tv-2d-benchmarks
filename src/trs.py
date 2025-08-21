@@ -218,11 +218,12 @@ class TRS:
 
         if self._tvh is not None:
             self._logger.info(
-                "TV/c   =  %.2e" % (self.V_int.x + self.V_bnd.x)
+                "%04u,%02u:TV/c   =  %.2e" % (n, k, self.V_int.x + self.V_bnd.x)
             )
             wtrial_vec = np.rint(self._w_vec + self._d.x)
             self._logger.info(
-                "TVh    =  %.2e" % (self._tvh.eval_tvh(wtrial_vec, self._bnd)[0])
+                "%04u,%02u:TVh    =  %.2e" % (n, k, 
+                self._tvh.eval_tvh(wtrial_vec, self._bnd)[0])
             )
         obj = self._ilp.getObjective().getValue() - self.reg_offset
         
@@ -232,12 +233,7 @@ class TRS:
         return obj, self._d.x
     
 #TODO: scaling
-from dolfinx import fem
+#TODO: add cuts
+#TODO: add primal heuristic
+#TODO: 
 
-tve = tv.TV(np.array([0., 1.]), np.array([-1., 1.]), 24, 32, ".")
-tvh = tvh.TVh(tve, 6, 8, ".")
-fun = fem.Function(tve._DG0)
-c = 2. * np.random.random(fun.x.array.shape) - 1.
-w = np.ones(fun.x.array.shape)
-trs_ = TRS(c, w, 24, 0, 2, tve, tvh, bnd=True)
-trs_.solve(0, 0, 0.)

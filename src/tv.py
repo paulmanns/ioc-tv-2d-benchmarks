@@ -102,7 +102,9 @@ class TV:
 
         path = Path.cwd() / self._dir_prefix
         path.mkdir(parents=True, exist_ok=True)
-        sp.sparse.save_npz(str(path / "ido_csr.npz"), ido_csr)
+        sp.sparse.save_npz(str(path / "tve_ido_csr.npz"), ido_csr)
+        np.savetxt(str(path / "tve_cell_ctrs.csv"), 
+                   self._DG0.tabulate_dof_coordinates()[:,:2], delimiter=",")        
         self._logger.info("Assembling interior differences operator done.")
         return ido_csr
 
@@ -128,7 +130,7 @@ class TV:
 
         path = Path.cwd() / self._dir_prefix
         path.mkdir(parents=True, exist_ok=True)
-        sp.sparse.save_npz(str(path / "bnd_csr.npz"), bdo_csr)
+        sp.sparse.save_npz(str(path / "tve_bnd_csr.npz"), bdo_csr)
         self._logger.info("Assembling boundary differences operator done.")
         return bdo_csr
 
