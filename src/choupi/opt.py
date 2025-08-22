@@ -4,6 +4,7 @@ import logging
 import numpy as np
 from functools import cached_property
 from pathlib import Path
+from scipy.sparse import eye
 
 # imports from this package
 import src.choupi.pde as pde
@@ -125,6 +126,11 @@ class Opt:
                          (self._nxtau, self._nxtau)) * 255
         cv2.imwrite(str(path), np.rint(img).astype(np.uint8))
 
+    def _compute_w_cell_volumes(self):
+        return np.sum(self._pde._MDGDG @ self._pde_w_dof_map.c2f @ eye(
+            self._pde_w_dof_map.c2f.shape[1]
+        ), axis=0)
+
     @cached_property
     def _wd_normalized(self):
         return self._load_w_choupi()
@@ -157,15 +163,16 @@ class Opt:
         return self._alpha * self._w_scal
     
     @cached_property
-    def max_l1_difference(self):
+    def w_max_l1_difference(self):
         return self._w_scal**-1 * (self._xlim.max() - self._xlim.min()) *\
             (self._xlim.max() - self._xlim.min())
     
+    @cached_property
+    def w_cell_volumes(self):
+        return self._compute_w_cell_volumes()
+    
     def save_w(self, w_vec, fn):
         self._save_w_normalized_as_png_img(self._w_scal * w_vec, fn)
-
-    def c_from_grad(self, grad):
-        return grad
 
     def f(self, w_vec):
         w_pde_normalized = self._w_scal * self._pde_w_dof_map.c2f @ w_vec
@@ -196,3 +203,10 @@ class Opt:
             return self._eval_j(u), g_opt_vec
         else:
             return np.nan, g_opt_vec
+
+    def reg(self, w_vec):
+        return np.max(np.array([
+            self._tve.eval_tve(w_vec, True, self._bnd),
+            self._tvh.eval_tvh(w_vec, self._bnd) 
+                if self._tvh is not None else 0.
+        ]))

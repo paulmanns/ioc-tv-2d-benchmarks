@@ -9,6 +9,7 @@ class TRS:
     def __init__(
             self,
             c_vec,
+            vol_vec,
             w_vec,
             Delta,
             wmin,
@@ -22,6 +23,8 @@ class TRS:
             ):
         # Input data for optimization problem.
         self._c_vec = c_vec
+        self._vol_vec = vol_vec
+        self._vol_scal = vol_vec.min()**-1
         self._w_vec = w_vec
         self._Delta = Delta
         self._wmin = wmin
@@ -82,7 +85,10 @@ class TRS:
         )
         self._ilp.addConstr( self._d <= self._d_slack)
         self._ilp.addConstr(-self._d <= self._d_slack)
-        self._ilp.addConstr(grb.quicksum(self._d_slack) <= self._Delta)
+        self._ilp.addConstr(
+            self._vol_scal * self._vol_vec @ self._d_slack 
+            <= self._vol_scal * self._Delta
+        )
 
         # TV contribution in the interior of the domain
         self.V_int = self._ilp.addVar(obj=1., lb=0., vtype=grb.GRB.CONTINUOUS)
@@ -130,7 +136,10 @@ class TRS:
     
     def update_radius(self, Delta):
         self._Delta = Delta
-        self._ilp.addConstr(grb.quicksum(self._d_slack) <= self._Delta)
+        self._ilp.addConstr(
+            self._vol_scal * self._vol_vec @ self._d_slack 
+            <= self._vol_scal * self._Delta
+        )
     
     def incb_early_termination_handler(self, model, where):
         if where == grb.GRB.Callback.MIP \
@@ -189,8 +198,10 @@ class TRS:
         path.mkdir(parents=True, exist_ok=True)
 
         self._ilp.setParam('OutputFlag', 0)
-        self._ilp.setParam('LogToConsole', 1)
+        self._ilp.setParam('LogToConsole', 0)
         self._ilp.setParam('OutputFlag', 1)
+        self._ilp.setParam('LogToConsole', 0)
+
         self._ilp.setParam('MIPGap', 1e-4)
         self._ilp.setParam('LogFile', str(path / str("%04u_%02u.log" % (n, k))))
         self._ilp.setParam('PreCrush', 1)
@@ -199,6 +210,7 @@ class TRS:
             self._logger.info("_cuts==True but feature not implemented yet.")
 
         self.tvh_ctr = 0
+        self.reg_offset = reg_offset
 
         if self._tvh is not None:
             self.start_time = time.time()
@@ -209,8 +221,6 @@ class TRS:
             self.start_time = time.time()            
             self._ilp.optimize(self.tve_cb)
             self.end_time = time.time()   
-
-        self.reg_offset = reg_offset
 
         if self._tvh is not None:
             self._logger.info(
