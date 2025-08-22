@@ -14,9 +14,10 @@ class SLIP:
             reg,
             save_w,
             alpha,
+            Delta_min,
             Delta_max,
             sigma=1e-4,
-            Delta0_scal=2**-4,
+            Delta0_scal=2**-3,
             max_iter=2048,
             dir_prefix=".",
             log_level=logging.INFO
@@ -29,6 +30,7 @@ class SLIP:
         self._reg = reg
         self._save_w = save_w
         self._alpha = alpha
+        self._Delta_min = Delta_min
         self._Delta_max = Delta_max
         self._sigma = sigma
         self._Delta0_scal = Delta0_scal
@@ -132,12 +134,12 @@ class SLIP:
                 regn = regtrial
                 aregn = aregtrial
                 objn = objtrial
-                gn_vec = self.opt.df(wn_vec)
+                gn_vec = self._df(wn_vec)
                 self.log_iteration(n + 1, objn, ared, pred, Deltan,
                                    accept=True, fn=fn, aregn=aregn,
                                    nrmdn=nrmdn)
                 Deltan = Delta0
-                self.opt.save_w(wn_vec, "w_%04u" % (n + 1))
+                self._save_w(wn_vec, "w_%04u" % (n + 1))
                 # plotting.plot_sqr_contour(
                 #     utrial_vec, self.opt.bvp.CG1,
                 #     self.opt.pt_bottom_left, self.opt.pt_top_right,
@@ -148,13 +150,13 @@ class SLIP:
                 self.log_iteration(n + 1, objn, ared, pred, Deltan,
                                    accept=False, fn=fn, aregn=aregn,
                                    nrmdn=nrmdn)
-                Deltan /= 2
-                self.logger.debug('Reject step.')
-            if Deltan < 1:
-                self.logger.info('Trust-region radius contracted.')
+                Deltan /= 2.
+                self._logger.debug('Reject step.')
+            if Deltan < self._Delta_min:
+                self._logger.info('Trust-region radius contracted.')
                 break
         else:
-            self.logger.info('Iteration limit reached.')
+            self._logger.info('Iteration limit reached.')
         return wn_vec
     
 # TODO: add plotting functionality
@@ -175,6 +177,7 @@ slip_ = SLIP(
     opt_.reg,
     opt_.save_w,
     opt_.alpha_normalized,
+    opt_.w_cell_volumes.min(),
     opt_.w_max_l1_difference
 )
 

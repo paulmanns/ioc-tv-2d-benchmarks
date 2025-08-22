@@ -40,7 +40,7 @@ class TRS:
 
         # Constants for control flow of subproblem solver.
         self.MIN_TIME = 180
-        self.MIN_DELTA_FOR_EARLY_TERMINATION = 8
+        self.MIN_DELTA_FOR_EARLY_TERMINATION = 8 * vol_vec.min()
         self.MIN_ACCEPTABLE_TIME_FOR_LARGE_DELTA = 300
 
         # Create subproblem Gurobi model.
@@ -201,7 +201,6 @@ class TRS:
         self._ilp.setParam('LogToConsole', 0)
         self._ilp.setParam('OutputFlag', 1)
         self._ilp.setParam('LogToConsole', 0)
-
         self._ilp.setParam('MIPGap', 1e-4)
         self._ilp.setParam('LogFile', str(path / str("%04u_%02u.log" % (n, k))))
         self._ilp.setParam('PreCrush', 1)
