@@ -82,12 +82,6 @@ class SLIP:
 
     def optimize(self, w0_vec):
         self._save_w(w0_vec, "w_%04d" % 0)
-        # plotting.plot_sqr_contour(
-        #     self.opt.ud_vec, self.opt.bvp.CG1,
-        #     self.opt.pt_bottom_left, self.opt.pt_top_right,
-        #     self.opt.nx, self.opt.ny, 0., 1.,
-        #     fn=str(path / str("ud.png"))
-        # )
         wn_vec = w0_vec.copy()
         Delta0 = self._Delta0_scal * self._Delta_max
         Deltan = Delta0
@@ -126,7 +120,7 @@ class SLIP:
                 self.log_iteration(n + 1, objn, ared, pred, Deltan,
                                    accept=False, fn=fn, aregn=aregn,
                                    nrmdn=nrmdn)
-                self.logger.info("Predicted reduction is zero.")
+                self._logger.info("Predicted reduction is zero.")
                 break
             if ared >= self._sigma * pred:
                 wn_vec = wtrial_vec
@@ -159,27 +153,3 @@ class SLIP:
             self._logger.info('Iteration limit reached.')
         return wn_vec
     
-# TODO: add plotting functionality
-
-import src.choupi.opt as opt
-import src.choupi.create_trs as trs
-from functools import partial
-
-opt_ = opt.Opt()
-cuts_ = False    
-
-create_trs_ = partial(trs.choupi_create_trs, opt_=opt_, cuts_=cuts_)
-slip_ = SLIP(
-    create_trs_,
-    opt_.f,
-    opt_.df,
-    opt_.fdf,
-    opt_.reg,
-    opt_.save_w,
-    opt_.alpha_normalized,
-    opt_.w_cell_volumes.min(),
-    opt_.w_max_l1_difference
-)
-
-n_w = opt_._wd_normalized.size
-slip_.optimize(np.zeros((n_w,)))

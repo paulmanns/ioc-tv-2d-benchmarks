@@ -1,5 +1,6 @@
 import cv2
 import imageio.v3 as iio
+import importlib_resources
 import logging
 import numpy as np
 from functools import cached_property
@@ -102,7 +103,10 @@ class Opt:
     def _load_w_choupi(self):
         n_choupi_img = 4096
         assert self._nxtau <= n_choupi_img
-        img = iio.imread('choupi_%dx%d.tiff' % (n_choupi_img, n_choupi_img))
+        fn_choupi = importlib_resources.files().joinpath(
+            "choupi_%dx%d.tiff" % (n_choupi_img, n_choupi_img)
+        )
+        img = iio.imread(fn_choupi)
         img = cv2.resize(img, (self._nxtau, self._nxtau))
         img_gray = img / 255.
         return self._w_img_dof_map.img2dg0 @ img_gray.reshape(self._nxtau**2,) 
@@ -173,6 +177,14 @@ class Opt:
     
     def save_w(self, w_vec, fn):
         self._save_w_normalized_as_png_img(self._w_scal * w_vec, fn)
+
+    def save_u4w(self, w_vec, fn):
+        w_pde_normalized = self._w_scal * self._pde_w_dof_map.c2f @ w_vec
+        u = self._pde.solve(w_pde_normalized)
+        u_as_w_vec = self._pde_w_dof_map.f2c @ utility.interpolate_vec2vec(
+            u, self._pde._CG1, self._pde._DG0
+        )
+        self._save_w_normalized_as_png_img(u_as_w_vec, fn)
 
     def f(self, w_vec):
         w_pde_normalized = self._w_scal * self._pde_w_dof_map.c2f @ w_vec
