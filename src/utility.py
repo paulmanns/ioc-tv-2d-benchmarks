@@ -1,3 +1,4 @@
+import logging
 import numpy as np
 import scipy as sp
 
@@ -144,3 +145,23 @@ def fd_check(opt, g_vec, w_vec):
         sp.sparse.identity(w_vec.size, format="csr") \
             - opt._pde_w_dof_map.f2c @ opt._pde_w_dof_map.c2f
     ), 0.)
+
+
+def remove_handler_from_logger(logger, handler):
+      logger.removeHandler(handler)
+      handler.close()
+
+# TODO: the clear_loggers function relies on a unique identification of the
+# output subdirectory name for the experiments. This should be improved
+# at some point in the future.
+def clear_loggers(dir_prefix):
+    loggers = filter(
+        lambda lg: isinstance(lg, logging.Logger),
+        list(logging.Logger.manager.loggerDict.values()))
+    for logger in loggers:
+        lo_handlers = filter(
+            lambda h: isinstance(h, logging.FileHandler) 
+            and dir_prefix in h.baseFilename, 
+            logger.handlers)
+        for handler in lo_handlers:
+            remove_handler_from_logger(logger, handler)

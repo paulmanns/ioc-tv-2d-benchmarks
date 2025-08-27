@@ -187,12 +187,12 @@ class TRS:
                 model.cbSetSolution(self.V_int, tvh_)
                 model.cbSetSolution(self.V_bnd, 0.)
                 model.cbUseSolution()
-                self._logger.info("Added tvh constraint at ctr %d." 
+                self._logger.info("tvh constraint added at  %d" 
                                   % self.tvh_ctr)
-                self._logger.info("tvh constraint   %.5e  <=  %.5e" 
+                self._logger.info("tvh constraint violated  %.5e <= %.5e" 
                     % (Mdivphi @ self._w_vec + Mdivphi @ d_vec, V_int_sca))
-                self._logger.info("tvh constraint viol     =  %.5e"
-                    % (V_int_sca - (Mdivphi @ self._w_vec + Mdivphi @ d_vec)))
+                self._logger.info("tvh constraint violation %.5e"
+                    % (Mdivphi @ self._w_vec + Mdivphi @ d_vec - V_int_sca))
             self.tvh_ctr += 1
         self.incb_early_termination_handler(model, where)
 
