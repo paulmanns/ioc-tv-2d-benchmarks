@@ -39,6 +39,7 @@ class TRS:
         self._setup_logging(dir_prefix, log_level)
 
         # Constants for control flow of subproblem solver.
+        self.TVH_VIOLATION_TOL = 1e-10
         self.MIN_TIME = 180
         self.MIN_DELTA_FOR_EARLY_TERMINATION = 8 * vol_vec.min()
         self.MIN_ACCEPTABLE_TIME_FOR_LARGE_DELTA = 300
@@ -50,16 +51,17 @@ class TRS:
         path = Path.cwd() / log_dir_prefix
         path.mkdir(parents=True, exist_ok=True)
         self._logger = logging.getLogger("trs")
-        self._log_file_handler = logging.FileHandler(
-            str(path / "trs.log"), mode="a"
-        )
-        self._log_file_handler.setLevel(log_level)
-        self._log_file_handler.setFormatter(
-            logging.Formatter(
-                '%(asctime)s:%(name)s:%(message)s', datefmt='%Y-%m-%d %H:%M:%S'
+        if not len(self._logger.handlers):
+            self._log_file_handler = logging.FileHandler(
+                str(path / "trs.log"), mode="a"
             )
-        )    
-        self._logger.addHandler(self._log_file_handler)            
+            self._log_file_handler.setLevel(log_level)
+            self._log_file_handler.setFormatter(
+                logging.Formatter(
+                    '%(asctime)s:%(name)s:%(message)s', datefmt='%Y-%m-%d %H:%M:%S'
+                )
+            )            
+            self._logger.addHandler(self._log_file_handler)            
         self._logger.setLevel(log_level)
         self._logger.propagate = False
 
@@ -173,7 +175,8 @@ class TRS:
             tvh_, Mdivphi = self._tvh.eval_tvh(wtrial_vec, self._bnd)
             assert np.isclose(tvh_, Mdivphi @ wtrial_vec + V_bnd_sca)
 
-            if (V_int_sca > 0. and (tvh_ - V_int_sca) / V_int_sca >= 0.) \
+            if (V_int_sca > 0. 
+                and (tvh_ - V_int_sca) / V_int_sca > self.TVH_VIOLATION_TOL) \
                 or (V_int_sca == 0. and tvh_ > 0.):
                 model.cbLazy(Mdivphi @ self._d <= self.V_int - Mdivphi @ self._w_vec)
                 model.cbSetSolution(self._d, d_vec)

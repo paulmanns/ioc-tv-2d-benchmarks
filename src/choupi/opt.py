@@ -219,6 +219,6 @@ class Opt:
     def reg(self, w_vec):
         return np.max(np.array([
             self._tve.eval_tve(w_vec, True, self._bnd),
-            self._tvh.eval_tvh(w_vec, self._bnd) 
+            self._tvh.eval_tvh(w_vec, self._bnd)[0]
                 if self._tvh is not None else 0.
         ]))
