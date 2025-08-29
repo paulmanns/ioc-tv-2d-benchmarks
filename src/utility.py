@@ -2,9 +2,11 @@ import logging
 import numpy as np
 import scipy as sp
 
+import ufl
 from dolfinx import fem, mesh
 from scipy.sparse import csr_matrix
 from scipy.spatial.distance import cdist
+from petsc4py import PETSc
 
 
 def assemble_vec(a):
@@ -19,6 +21,19 @@ def assemble_csr(a, bcs=[]):
     fem.petsc.assemble_matrix(A, a, bcs=bcs)
     A.assemble()
     return csr_matrix(A.getValuesCSR()[::-1], shape=A.size)
+
+
+def project(uu, V):
+    u = ufl.TrialFunction(V)
+    v = ufl.TestFunction(V)
+    L = u*v*ufl.dx
+    rhs = uu*v*ufl.dx
+    problem = fem.petsc.LinearProblem(
+        L, rhs, bcs=[],
+        petsc_options={"ksp_type":"preonly", "pc_type":"lu"}
+    )
+    u = problem.solve()
+    return u
 
 
 # only works correctly if the meshes underlying the function spaces coincide
