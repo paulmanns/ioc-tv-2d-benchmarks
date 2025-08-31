@@ -19,7 +19,7 @@ class SLIP:
             Delta_max,
             sigma=1e-4,
             Delta0_scal=2**-3,
-            max_iter=2048,
+            max_iter=4096,
             dir_prefix=".",
             log_level=logging.INFO
         ):

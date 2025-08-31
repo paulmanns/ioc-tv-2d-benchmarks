@@ -1,5 +1,4 @@
 import numpy as np
-import time
 from functools import partial
 
 import src.helmholtz.opt as opt
@@ -14,7 +13,7 @@ def save_wu(w_vec, fn, opt_):
 
 
 def run_helmholtz(cuts_=False):
-    for use_tvh in [True]: #False
+    for use_tvh in [False, True]:
         dir_prefix = "helmholtz_%d" % np.int32(use_tvh)        
         opt_ = opt.Opt(dir_prefix=dir_prefix, use_tvh=use_tvh)
         create_trs_ = partial(trs.helmholtz_create_trs, opt_=opt_, cuts_=cuts_)
