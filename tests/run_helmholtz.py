@@ -24,6 +24,7 @@ def run_helmholtz(cuts_=False):
             opt_.fdf,
             opt_.reg,
             partial(save_wu, opt_=opt_),
+            opt_.L1_norm,
             opt_.alpha_normalized,
             opt_.w_cell_volumes.min(),
             opt_.w_max_l1_difference,

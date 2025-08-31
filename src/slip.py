@@ -13,6 +13,7 @@ class SLIP:
             fdf,
             reg,
             save_w,
+            norm,
             alpha,
             Delta_min,
             Delta_max,
@@ -29,6 +30,7 @@ class SLIP:
         self._fdf = fdf
         self._reg = reg
         self._save_w = save_w
+        self._norm = norm
         self._alpha = alpha
         self._Delta_min = Delta_min
         self._Delta_max = Delta_max
@@ -116,7 +118,7 @@ class SLIP:
             objtrial = ftrial + aregtrial
 
             ared = objn - objtrial
-            nrmdn = np.linalg.norm(wtrial_vec - wn_vec, 1)
+            nrmdn = self._norm(wtrial_vec - wn_vec)
             if pred <= 0:
                 self.log_iteration(n + 1, objn, ared, pred, Deltan,
                                    accept=False, fn=fn, aregn=aregn,
