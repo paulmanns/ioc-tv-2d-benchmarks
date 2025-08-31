@@ -1,5 +1,6 @@
 import logging
 import numpy as np
+import objgraph
 from pathlib import Path
 
 #import plotting
@@ -67,7 +68,8 @@ class SLIP:
                 extra += "           aTV"
             if not np.isnan(nrmdn):
                 extra += "           |d|"
-            self._logger.info("    n            obj         ared         pred       Delta" + extra)
+            self._logger.info("    n            obj         ared         pred       Delta" 
+                              + extra)
         with np.errstate(divide='ignore', invalid='ignore'):        
             if not np.isnan(fn):
                 extra = "     %+.2e" % fn
@@ -94,6 +96,8 @@ class SLIP:
     
         subsolver = None
         for n in range(self._max_iter):
+            objgraph.show_growth(limit=10)
+            print()
             if Deltan == Delta0 or subsolver is None:
                 c_vec = gn_vec / self._alpha
                 subsolver = self._create_subsolver(

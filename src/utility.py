@@ -4,6 +4,7 @@ import scipy as sp
 
 import ufl
 from dolfinx import fem, mesh
+from mpi4py import MPI
 from scipy.sparse import csr_matrix
 from scipy.spatial.distance import cdist
 from petsc4py import PETSc
@@ -35,6 +36,12 @@ def project(uu, V):
     u = problem.solve()
     return u
 
+
+def filter_rectangle_dofs(xlim, ylim, V):
+    coors = V.tabulate_dof_coordinates()[:,:2]
+    mask = (xlim[0] <= coors[:,0]) & (coors[:,0] <= xlim[1]) \
+         & (ylim[0] <= coors[:,1]) & (coors[:,1] <= ylim[1])
+    return np.where(mask)[0]
 
 # only works correctly if the meshes underlying the function spaces coincide
 def interpolate_vec2vec(vec, V_src, V_dst):
@@ -69,7 +76,7 @@ class RT0RectangleDofMap:
         self.dof_h = facet2dof_mat @ h_facets
 
 
-class DG0ImageDofMap:
+class DG0OnSqrImageDofMap:
     def __init__(self, DG0):
         ctrs = DG0.tabulate_dof_coordinates()[:,:2]
         n_pixel = ctrs.shape[0]
@@ -83,22 +90,52 @@ class DG0ImageDofMap:
         self.img2dg0 = np.transpose(self.dg02img)
 
 
+class DG0ImageDofMap:
+    def __init__(self, DG0, xlim, ylim, nx, ny):
+        pt_bottom_left = np.array([xlim[0], ylim[0]])
+        pt_top_right = np.array([xlim[1], ylim[1]])
+        mesh_ = mesh.create_rectangle(
+            MPI.COMM_WORLD,
+            points=((pt_bottom_left, pt_top_right)),
+            n=(nx, ny),
+            cell_type=mesh.CellType.quadrilateral
+        )
+        mesh_.topology.create_connectivity(
+            mesh_.topology.dim, mesh_.topology.dim
+        )        
+        DG0_sqr = fem.functionspace(mesh_, ("DG", 0))
+        self.dg0sqr2dg0_map = DG0DG0DofMap(DG0, DG0_sqr)
+        self.img2dg0sqr_map = DG0OnSqrImageDofMap(DG0_sqr)
+        
+        self.dg02img = self.img2dg0sqr_map.dg02img @ self.dg0sqr2dg0_map.f2c
+        self.img2dg0 = np.transpose(self.dg02img)
+
+
 # Maps dofs (grid cell centers) of DG0 function space on fine mesh to dofs (grid
 # cell centers) of DG0 function space on coarse mesh. It is assumed that every
 # grid cell of the coarse mesh consists of the same number grid cells of the
 # fine mesh.
 class DG0DG0DofMap:
-    def __init__(self, DG0_fine, DG0_coarse):
+    def __init__(self, DG0_fine, DG0_coarse, filter_fine=None):
         ctrs_coarse = DG0_coarse.tabulate_dof_coordinates()[:,:2]
         ctrs_fine = DG0_fine.tabulate_dof_coordinates()[:,:2]
         n_dofs_coarse = ctrs_coarse.shape[0]
         n_dofs_fine = ctrs_fine.shape[0]
-        assert n_dofs_fine % n_dofs_coarse == 0
-        n_fine_per_coarse = n_dofs_fine // n_dofs_coarse
 
-        c2f_row_idx = np.arange(n_dofs_fine)
-        c2f_col_idx = np.empty(n_dofs_fine, dtype=np.int32)  
-        c2f_vals = np.ones(n_dofs_fine)
+        if filter_fine is None:
+            ctrs_fine_filtered = ctrs_fine
+            n_dofs_fine_filtered = n_dofs_fine
+            c2f_row_idx = np.arange(n_dofs_fine)
+        else:
+            ctrs_fine_filtered = ctrs_fine[filter_fine,:]
+            n_dofs_fine_filtered = filter_fine.size
+            c2f_row_idx = filter_fine
+
+        assert n_dofs_fine_filtered % n_dofs_coarse == 0
+        n_fine_per_coarse = n_dofs_fine_filtered // n_dofs_coarse
+
+        c2f_col_idx = np.empty(n_dofs_fine_filtered, dtype=np.int32)  
+        c2f_vals = np.ones(n_dofs_fine_filtered)
 
         # The command
         #   c2f_col_idx = np.argmin(cdist(ctrs_fine, ctrs_coarse), axis=1)
@@ -107,7 +144,7 @@ class DG0DG0DofMap:
             si = i * n_fine_per_coarse
             ei = (i + 1) * n_fine_per_coarse
             c2f_col_idx[si:ei] = np.argmin(
-                cdist(ctrs_fine[si:ei,:], ctrs_coarse),
+                cdist(ctrs_fine_filtered[si:ei,:], ctrs_coarse),
                 axis=1
             )
         assert (c2f_col_idx < n_dofs_coarse).all()
@@ -125,8 +162,14 @@ class DG0DG0DofMap:
             shape=(n_dofs_coarse, n_dofs_fine)
         )
 
+        if filter_fine is None:
+            one_in_fine = np.ones((n_dofs_fine,))
+        else:
+            one_in_fine = np.zeros((n_dofs_fine,))
+            one_in_fine[filter_fine] = 1.
+
         assert np.isclose(
-            np.linalg.norm(np.ones((n_dofs_fine,)) - self.c2f.sum(axis=1).flatten()), 0.)
+            np.linalg.norm(one_in_fine - self.c2f.sum(axis=1).flatten()), 0.)
         assert np.isclose(
             np.linalg.norm(np.ones(n_dofs_coarse) - self.f2c.sum(axis=1).flatten()), 0.)
         

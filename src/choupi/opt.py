@@ -151,7 +151,7 @@ class Opt:
         
     @cached_property
     def _w_img_dof_map(self):
-        return utility.DG0ImageDofMap(self._tve._DG0)      
+        return utility.DG0OnSqrImageDofMap(self._tve._DG0)      
 
     @cached_property
     def _pde_w_dof_map(self):
@@ -222,3 +222,6 @@ class Opt:
             self._tvh.eval_tvh(w_vec, self._bnd)[0]
                 if self._tvh is not None else 0.
         ]))
+    
+    def L1_norm(self, w_vec):
+        return np.norm(np.multiply(self.w_cell_volumes, np.abs(w_vec)), 1)    

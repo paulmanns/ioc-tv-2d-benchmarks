@@ -173,26 +173,41 @@ class TRS:
             V_bnd_sca = model.cbGetSolution(self.V_bnd)
             wtrial_vec = self._w_vec + d_vec
             tvh_, Mdivphi = self._tvh.eval_tvh(wtrial_vec, self._bnd)
-            assert np.isclose(tvh_, Mdivphi @ wtrial_vec + V_bnd_sca)
+            V_trial_int_sca = Mdivphi @ wtrial_vec
+            if not np.isclose(tvh_, V_trial_int_sca + V_bnd_sca):
+                V_bnd_sca_alt = np.linalg.norm(
+                    self._tve._eval_boundary_differences(wtrial_vec), 1
+                )
+                self._logger.warning("tvh comp. mismatch  %.4e != %.4e"
+                                  % (tvh_, V_trial_int_sca + V_bnd_sca))
+                self._logger.warning("tvh/tve comp.       %.4e ?? %.4e"
+                                  % (tvh_, V_trial_int_sca + V_bnd_sca_alt))                
+                self._logger.warning(
+                    "Positive difference in right hand side "
+                    "from 1st to second comp. means that slack is not sharp "
+                    "and improvement could be added here.")
 
             if (V_int_sca > 0. 
-                and (tvh_ - V_int_sca) / V_int_sca > self.TVH_VIOLATION_TOL) \
-                or (V_int_sca == 0. and tvh_ > 0.):
+                and (V_trial_int_sca - V_int_sca) / V_int_sca > self.TVH_VIOLATION_TOL) \
+                or (V_int_sca == 0. and V_trial_int_sca > 0.):
                 model.cbLazy(Mdivphi @ self._d <= self.V_int - Mdivphi @ self._w_vec)
                 model.cbSetSolution(self._d, d_vec)
                 model.cbSetSolution(self._d_slack, np.abs(d_vec))
                 model.cbSetSolution(
                     self._tv_int_slack, np.abs(self._tve._ido_csr @ wtrial_vec)
                 )
-                model.cbSetSolution(self.V_int, tvh_)
-                model.cbSetSolution(self.V_bnd, 0.)
+                model.cbSetSolution(
+                    self._tv_bnd_slack, np.abs(self._tve._bdo_csr @ wtrial_vec)
+                )
+                model.cbSetSolution(self.V_int, V_trial_int_sca)
+                model.cbSetSolution(self.V_bnd, V_bnd_sca)
                 model.cbUseSolution()
                 self._logger.info("tvh constraint added at  %d" 
                                   % self.tvh_ctr)
                 self._logger.info("tvh constraint violated  %.5e <= %.5e" 
-                    % (Mdivphi @ self._w_vec + Mdivphi @ d_vec, V_int_sca))
+                    % (V_trial_int_sca, V_int_sca))
                 self._logger.info("tvh constraint violation %.5e"
-                    % (Mdivphi @ self._w_vec + Mdivphi @ d_vec - V_int_sca))
+                    % (V_trial_int_sca - V_int_sca))
             self.tvh_ctr += 1
         self.incb_early_termination_handler(model, where)
 
