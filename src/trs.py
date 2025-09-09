@@ -196,11 +196,12 @@ class TRS:
                 model.cbSetSolution(
                     self._tv_int_slack, np.abs(self._tve._ido_csr @ wtrial_vec)
                 )
-                model.cbSetSolution(
-                    self._tv_bnd_slack, np.abs(self._tve._bdo_csr @ wtrial_vec)
-                )
                 model.cbSetSolution(self.V_int, V_trial_int_sca)
-                model.cbSetSolution(self.V_bnd, V_bnd_sca)
+                if self._bnd:
+                    model.cbSetSolution(
+                        self._tv_bnd_slack, np.abs(self._tve._bdo_csr @ wtrial_vec)
+                    )
+                    model.cbSetSolution(self.V_bnd, V_bnd_sca)
                 model.cbUseSolution()
                 self._logger.info("tvh constraint added at  %d" 
                                   % self.tvh_ctr)
