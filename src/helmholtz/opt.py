@@ -179,9 +179,9 @@ class Opt:
         cv2.imwrite(str(path), np.rint(img).astype(np.uint8))
 
     def _compute_w_cell_volumes(self):
-        return np.sum(self._pde._MDGDG @ self._pde_w_dof_map.c2f @ eye(
+        return np.ravel(np.sum(self._pde._MDGDG @ self._pde_w_dof_map.c2f @ eye(
             self._pde_w_dof_map.c2f.shape[1]
-        ), axis=0)
+        ), axis=0))
        
     @cached_property
     def _w_ext_img_dof_map(self):
