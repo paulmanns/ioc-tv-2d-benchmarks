@@ -43,6 +43,7 @@ class TRS:
         self.MIN_TIME = 180
         self.MIN_DELTA_FOR_EARLY_TERMINATION = 8 * vol_vec.min()
         self.MIN_ACCEPTABLE_TIME_FOR_LARGE_DELTA = 300
+        self.MAX_TIME_FOR_LARGE_DELTA = 3600
 
         # Create subproblem Gurobi model.
         self.setup_ilp()
@@ -147,7 +148,12 @@ class TRS:
         if where == grb.GRB.Callback.MIP \
             and time.time() - self.start_time >= self.MIN_TIME:
             if self._Delta > self.MIN_DELTA_FOR_EARLY_TERMINATION:
-                if time.time() - self.start_time >= self.MIN_ACCEPTABLE_TIME_FOR_LARGE_DELTA:
+                if time.time() - self.start_time >= self.MAX_TIME_FOR_LARGE_DELTA:
+                    objbst = model.cbGet(grb.GRB.Callback.MIP_OBJBST)
+                    pred_bst = -(objbst - self.reg_offset)
+                    if pred_bst > 1e-7:
+                        model.terminate()
+                elif time.time() - self.start_time >= self.MIN_ACCEPTABLE_TIME_FOR_LARGE_DELTA:
                     objbst = model.cbGet(grb.GRB.Callback.MIP_OBJBST)
                     objbnd = model.cbGet(grb.GRB.Callback.MIP_OBJBND)
                     pred_bst = -(objbst - self.reg_offset)
