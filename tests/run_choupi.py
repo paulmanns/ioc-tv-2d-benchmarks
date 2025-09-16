@@ -14,7 +14,7 @@ def save_wu(w_vec, fn, opt_):
 
 def run_choupi(cuts_=False):
     for use_tvh in [False, True]:
-        dir_prefix = "choupi_%d" % np.int32(use_tvh)        
+        dir_prefix = "choupi_%d_%d" % (np.int32(use_tvh), cuts_)
         opt_ = opt.Opt(dir_prefix=dir_prefix, use_tvh=use_tvh)
         create_trs_ = partial(trs.choupi_create_trs, opt_=opt_, cuts_=cuts_)
         slip_ = slip.SLIP(
@@ -33,3 +33,4 @@ def run_choupi(cuts_=False):
         n_w = opt_._wd_normalized.size
         slip_.optimize(np.zeros((n_w,)))
         utility.clear_loggers(dir_prefix)
+        
