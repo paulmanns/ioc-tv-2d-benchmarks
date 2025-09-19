@@ -2,7 +2,6 @@ import logging
 import numpy as np
 from pathlib import Path
 
-#import plotting
 
 class SLIP:
     def __init__(
@@ -136,13 +135,7 @@ class SLIP:
                                    accept=True, fn=fn, aregn=aregn,
                                    nrmdn=nrmdn)
                 Deltan = Delta0
-                self._save_w(wn_vec, "w_%04u" % (n + 1))
-                # plotting.plot_sqr_contour(
-                #     utrial_vec, self.opt.bvp.CG1,
-                #     self.opt.pt_bottom_left, self.opt.pt_top_right,
-                #     self.opt.nx, self.opt.ny, 0., 1.,
-                #     fn=str(path / str("u_%04u.png" % (n + 1)))
-                # )                
+                self._save_w(wn_vec, "w_%04u" % (n + 1))            
             else:
                 self.log_iteration(n + 1, objn, ared, pred, Deltan,
                                    accept=False, fn=fn, aregn=aregn,

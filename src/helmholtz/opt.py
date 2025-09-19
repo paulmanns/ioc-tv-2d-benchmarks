@@ -192,7 +192,7 @@ class Opt:
     @cached_property
     def _pde_w_dof_map(self):
         return utility.DG0DG0DofMap(
-            self._pde._DG0, self._tve._DG0,
+            self._pde._DG0, self.w_space,
                 utility.filter_rectangle_dofs(
                     self._xlim_scatterer, self._ylim_scatterer, self._pde._DG0
             ))
@@ -215,6 +215,10 @@ class Opt:
     @cached_property
     def w_cell_volumes(self):
         return self._compute_w_cell_volumes()
+    
+    @property
+    def w_space(self):
+        return self._tve._DG0
     
     def save_w(self, w_vec, fn):
         w_pde_normalized = self._w_scal * self._pde_w_dof_map.c2f @ w_vec
@@ -272,5 +276,4 @@ class Opt:
     
     def L1_norm(self, w_vec):
         return np.norm(np.multiply(self.w_cell_volumes, np.abs(w_vec)), 1)
-    
-
+ 

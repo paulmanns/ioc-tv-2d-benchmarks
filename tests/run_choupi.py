@@ -14,6 +14,7 @@ def save_wu(w_vec, fn, opt_):
 
 def run_choupi(cuts_=False):
     for use_tvh in [False, True]:
+        np.random.seed(25092025)
         dir_prefix = "choupi_%d_%d" % (np.int32(use_tvh), cuts_)
         opt_ = opt.Opt(dir_prefix=dir_prefix, use_tvh=use_tvh)
         create_trs_ = partial(trs.choupi_create_trs, opt_=opt_, cuts_=cuts_)

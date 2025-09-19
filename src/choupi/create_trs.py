@@ -9,7 +9,8 @@ def choupi_create_trs(
         dir_prefix,
         log_level,
         opt_,
-        cuts_):
+        cuts_,
+        dof_indices=None):
     assert isinstance(opt_, opt.Opt)
     return trs.TRS(
         c_vec,
@@ -22,5 +23,6 @@ def choupi_create_trs(
         opt_._tvh,
         opt_._bnd,
         cuts_,
+        dof_indices,
         dir_prefix,
         log_level)

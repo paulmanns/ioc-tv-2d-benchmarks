@@ -151,11 +151,11 @@ class Opt:
         
     @cached_property
     def _w_img_dof_map(self):
-        return utility.DG0OnSqrImageDofMap(self._tve._DG0)      
+        return utility.DG0OnSqrImageDofMap(self.w_space)      
 
     @cached_property
     def _pde_w_dof_map(self):
-        return utility.DG0DG0DofMap(self._pde._DG0, self._tve._DG0)
+        return utility.DG0DG0DofMap(self._pde._DG0, self.w_space)
 
     def _eval_j(self, u):
         udiff = u - self._ud
@@ -175,6 +175,10 @@ class Opt:
     def w_cell_volumes(self):
         return self._compute_w_cell_volumes()
     
+    @property
+    def w_space(self):
+        return self._tve._DG0
+
     def save_w(self, w_vec, fn):
         self._save_w_normalized_as_png_img(self._w_scal * w_vec, fn)
 

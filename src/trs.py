@@ -18,6 +18,7 @@ class TRS:
             tvh=None,
             bnd=False,            
             cuts=False,
+            dof_indices=None,
             dir_prefix=".",
             log_level=logging.INFO,                        
             ):
@@ -34,6 +35,10 @@ class TRS:
         self._bnd = bnd
         self._cuts = cuts
         self._dir_prefix = dir_prefix
+        self._dof_indices = np.arange(w_vec.size, dtype=np.intp) \
+            if dof_indices is None else dof_indices
+        
+        assert ((wmin <= w_vec) & (w_vec <= wmax)).all()
 
         # Setup logging.
         self._setup_logging(dir_prefix, log_level)
@@ -75,21 +80,21 @@ class TRS:
         # => linear coefficient for w from main part is c / g
         # wmin <= w + d <= wmax, d must be integer
         self._d = self._ilp.addMVar(
-            self._w_vec.size,
-            lb=(-self._w_vec + self._wmin).tolist(),
-            ub=(-self._w_vec + self._wmax).tolist(),
-            obj=self._c_vec.tolist(),
+            self._dof_indices.size,
+            lb=(-self._w_vec[self._dof_indices] + self._wmin).tolist(),
+            ub=(-self._w_vec[self._dof_indices] + self._wmax).tolist(),
+            obj=self._c_vec[self._dof_indices].tolist(),
             vtype=grb.GRB.INTEGER
         )
         
         # create trust-region constraint
         self._d_slack = self._ilp.addMVar(
-            self._w_vec.size, vtype=grb.GRB.CONTINUOUS
+            self._dof_indices.size, vtype=grb.GRB.CONTINUOUS
         )
         self._ilp.addConstr( self._d <= self._d_slack)
         self._ilp.addConstr(-self._d <= self._d_slack)
         self._ilp.addConstr(
-            self._vol_scal * self._vol_vec @ self._d_slack 
+            self._vol_scal * self._vol_vec[self._dof_indices] @ self._d_slack 
             <= self._vol_scal * self._Delta
         )
 
@@ -102,10 +107,14 @@ class TRS:
             vtype=grb.GRB.CONTINUOUS
         )        
         self._ilp.addConstr(
-             self._tve._ido_csr @ (self._d + self._w_vec) <= self._tv_int_slack
+             self._tve._ido_csr[:, self._dof_indices] \
+                @ (self._d + self._w_vec[self._dof_indices]) \
+            <= self._tv_int_slack
         )
         self._ilp.addConstr(
-            -self._tve._ido_csr @ (self._d + self._w_vec) <= self._tv_int_slack
+            -self._tve._ido_csr[:, self._dof_indices] \
+                @ (self._d + self._w_vec[self._dof_indices]) \
+            <= self._tv_int_slack
         )
         self._ilp.addConstr(
             grb.quicksum(self._tv_int_slack) <= self._tve._c_tv_tvh * self.V_int
@@ -123,12 +132,14 @@ class TRS:
                 vtype=grb.GRB.CONTINUOUS
             )        
             self._ilp.addConstr(
-                 self._tve._bdo_csr @ (self._d + self._w_vec)
-                    <= self._tv_bnd_slack
+                 self._tve._bdo_csr[:, self._dof_indices] \
+                    @ (self._d + self._w_vec[self._dof_indices])
+                <= self._tv_bnd_slack
             )
             self._ilp.addConstr(
-                -self._tve._bdo_csr @ (self._d + self._w_vec)
-                    <= self._tv_bnd_slack
+                -self._tve._bdo_csr[:, self._dof_indices] \
+                    @ (self._d + self._w_vec[self._dof_indices])
+                <= self._tv_bnd_slack
             )
             self._ilp.addConstr(
                 grb.quicksum(self._tv_bnd_slack) <= self.V_bnd
@@ -140,7 +151,7 @@ class TRS:
     def update_radius(self, Delta):
         self._Delta = Delta
         self._ilp.addConstr(
-            self._vol_scal * self._vol_vec @ self._d_slack 
+            self._vol_scal * self._vol_vec[self._dof_indices] @ self._d_slack 
             <= self._vol_scal * self._Delta
         )
     
@@ -148,12 +159,14 @@ class TRS:
         if where == grb.GRB.Callback.MIP \
             and time.time() - self.start_time >= self.MIN_TIME:
             if self._Delta > self.MIN_DELTA_FOR_EARLY_TERMINATION:
-                if time.time() - self.start_time >= self.MAX_TIME_FOR_LARGE_DELTA:
+                if time.time() - self.start_time \
+                        >= self.MAX_TIME_FOR_LARGE_DELTA:
                     objbst = model.cbGet(grb.GRB.Callback.MIP_OBJBST)
                     pred_bst = -(objbst - self.reg_offset)
                     if pred_bst > 1e-7:
                         model.terminate()
-                elif time.time() - self.start_time >= self.MIN_ACCEPTABLE_TIME_FOR_LARGE_DELTA:
+                elif time.time() - self.start_time \
+                        >= self.MIN_ACCEPTABLE_TIME_FOR_LARGE_DELTA:
                     objbst = model.cbGet(grb.GRB.Callback.MIP_OBJBST)
                     objbnd = model.cbGet(grb.GRB.Callback.MIP_OBJBND)
                     pred_bst = -(objbst - self.reg_offset)
@@ -177,7 +190,8 @@ class TRS:
             d_vec = model.cbGetSolution(self._d)
             V_int_sca = model.cbGetSolution(self.V_int)
             V_bnd_sca = model.cbGetSolution(self.V_bnd)
-            wtrial_vec = self._w_vec + d_vec
+            wtrial_vec = self._w_vec.copy()
+            wtrial_vec[self._dof_indices] += d_vec
             tvh_, Mdivphi = self._tvh.eval_tvh(wtrial_vec, self._bnd)
             V_trial_int_sca = Mdivphi @ wtrial_vec
             if not np.isclose(tvh_, V_trial_int_sca + V_bnd_sca):
@@ -196,16 +210,21 @@ class TRS:
             if (V_int_sca > 0. 
                 and (V_trial_int_sca - V_int_sca) / V_int_sca > self.TVH_VIOLATION_TOL) \
                 or (V_int_sca == 0. and V_trial_int_sca > 0.):
-                model.cbLazy(Mdivphi @ self._d <= self.V_int - Mdivphi @ self._w_vec)
+                model.cbLazy(
+                    Mdivphi[self._dof_indices] @ self._d 
+                    <= self.V_int - Mdivphi @ self._w_vec
+                )
                 model.cbSetSolution(self._d, d_vec)
                 model.cbSetSolution(self._d_slack, np.abs(d_vec))
                 model.cbSetSolution(
-                    self._tv_int_slack, np.abs(self._tve._ido_csr @ wtrial_vec)
+                    self._tv_int_slack,
+                    np.abs(self._tve._ido_csr @ wtrial_vec)
                 )
                 model.cbSetSolution(self.V_int, V_trial_int_sca)
                 if self._bnd:
                     model.cbSetSolution(
-                        self._tv_bnd_slack, np.abs(self._tve._bdo_csr @ wtrial_vec)
+                        self._tv_bnd_slack,
+                        np.abs(self._tve._bdo_csr @ wtrial_vec)
                     )
                     model.cbSetSolution(self.V_bnd, V_bnd_sca)
                 model.cbUseSolution()
@@ -250,13 +269,16 @@ class TRS:
             self._logger.info(
                 "%04u,%02u:TV/c   =  %.2e" % (n, k, self.V_int.x + self.V_bnd.x)
             )
-            wtrial_vec = np.rint(self._w_vec + self._d.x)
+            wtrial_vec = np.rint(self._w_vec)
+            wtrial_vec[self._dof_indices] += self._d.x
             self._logger.info(
                 "%04u,%02u:TVh    =  %.2e" % (n, k, 
                 self._tvh.eval_tvh(wtrial_vec, self._bnd)[0])
             )
         obj = self._ilp.getObjective().getValue() - self.reg_offset
-        return obj, self._d.x
+        d = np.zeros_like(self._w_vec)
+        d[self._dof_indices] = self._d.x
+        return obj, d
     
 #TODO: scaling
 #TODO: add cuts

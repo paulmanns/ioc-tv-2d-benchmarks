@@ -43,6 +43,7 @@ def filter_rectangle_dofs(xlim, ylim, V):
          & (ylim[0] <= coors[:,1]) & (coors[:,1] <= ylim[1])
     return np.where(mask)[0]
 
+
 # only works correctly if the meshes underlying the function spaces coincide
 def interpolate_vec2vec(vec, V_src, V_dst):
     f_V1 = fem.Function(V_src)
