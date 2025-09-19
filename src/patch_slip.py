@@ -174,7 +174,7 @@ class PatchSLIP:
                 if working_set.empty() or Deltak < self._Delta_min:
                     break
                 undiscarded_patches = working_set.get_undiscarded_patches()
-                if k > 1:
+                if k >= 1:
                     for pid in undiscarded_patches:
                         subsolvers[pid].update_radius(Deltak)
                 lo_npredscal, lo_d = zip(*map(
