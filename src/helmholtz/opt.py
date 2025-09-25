@@ -275,5 +275,7 @@ class Opt:
         ]))
     
     def L1_norm(self, w_vec):
-        return np.norm(np.multiply(self.w_cell_volumes, np.abs(w_vec)), 1)
+        return np.linalg.norm(
+            np.multiply(self.w_cell_volumes, np.abs(w_vec)), 1
+        )
  

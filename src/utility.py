@@ -173,8 +173,8 @@ class DG0DG0DofMap:
             np.linalg.norm(one_in_fine - self.c2f.sum(axis=1).flatten()), 0.)
         assert np.isclose(
             np.linalg.norm(np.ones(n_dofs_coarse) - self.f2c.sum(axis=1).flatten()), 0.)
-        
-        
+
+       
 def fd_check(opt, g_vec, w_vec):
     loh = [1e-1,1e-2,1e-3,1e-4,1e-5,1e-6,1e-7,1e-8,1e-9,1e-10]
     log = np.zeros((g_vec.size, len(loh)))
