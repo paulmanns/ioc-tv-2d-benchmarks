@@ -4,6 +4,7 @@ from functools import partial
 
 import src.choupi.opt as opt
 import src.choupi.create_trs as trs
+import src.choupi.create_lprelax as lprelax
 import src.utility as utility
 import src.patch_slip as slip
 import src.patch_dofs as pd
@@ -18,8 +19,8 @@ def run_choupi_patches(cuts_=False, npx=2, npy=2, overlapx=0.2, overlapy=0.2):
     for use_tvh in [False, True]:
         np.random.seed(25092025)
         dir_prefix = "choupi_%d_%d_patches_%d_%d" \
-            % (np.int32(use_tvh), cuts_, npx, npy)
-        opt_ = opt.Opt(dir_prefix=dir_prefix, use_tvh=use_tvh)
+            % (np.opt_int32(use_tvh), cuts_, npx, npy)
+        opt_ = opt.Opt(dir_prefix=dir_prefix, use_tvh=use_tvh, nx_fine=32)
         rpc = pd.RectanglePatchHandler(
             opt_.w_space, 
             npx,
@@ -55,4 +56,83 @@ def run_choupi_patches(cuts_=False, npx=2, npy=2, overlapx=0.2, overlapy=0.2):
         )
         n_w = opt_._wd_normalized.size
         slip_.optimize(np.zeros((n_w,)))
-        utility.clear_loggers(dir_prefix)    
+
+        utility.clear_loggers(dir_prefix)
+
+
+def create_dof_subsets_lp_relax(
+    c_vec,
+    w_vec,
+    Delta,
+    n,
+    opt_,
+    cuts_,
+    dof_subsets_fine,    
+    dir_prefix,
+    log_level,
+    ):
+    lprelax_ = lprelax.choupi_create_lprelax(
+        c_vec, w_vec, Delta, dir_prefix, log_level, opt_, cuts_
+    )
+    _, d = lprelax_.solve(n, 0.)
+    lprelax_patch_handler = pd.LPRelaxPatchHandler(
+        dof_subsets_fine=dof_subsets_fine,
+        wmin=opt_._wlim.min(),
+        wmax=opt_._wlim.max(),
+        d_lp_relax=d,
+        dir_prefix=dir_prefix,
+        log_level=log_level
+    )
+    return lprelax_patch_handler.dof_subsets
+
+
+def run_choupi_patches_lprelax(
+        cuts_=False, npx=4, npy=4, overlapx=0.2, overlapy=0.2
+    ):
+    for use_tvh in [False, True]:
+        np.random.seed(25092025)
+        dir_prefix = "choupi_%d_%d_patches_%d_%d" \
+            % (np.int32(use_tvh), cuts_, npx, npy)
+        opt_ = opt.Opt(dir_prefix=dir_prefix, use_tvh=use_tvh)
+        rpc = pd.RectanglePatchHandler(
+            opt_.w_space, 
+            npx,
+            npy,
+            overlapx,
+            overlapy,
+            dir_prefix)
+        
+        npatches = npx * npy
+        dof_subsets = list(itertools.chain(*rpc.dof_subset_mat))
+        w_max_l1_differences = np.ravel(
+            rpc.w_max_l1_differences(opt_._wlim, opt_.w_cell_volumes))
+        
+        assert npatches == len(dof_subsets)
+        assert npatches == w_max_l1_differences.size
+
+        create_trs_ = partial(trs.choupi_create_trs, opt_=opt_, cuts_=cuts_)
+        create_dof_subsets_ = partial(create_dof_subsets_lp_relax,
+            opt_=opt_,
+            cuts_=cuts_,
+            dof_subsets_fine=dof_subsets,
+        )
+        slip_ = slip.PatchSLIP(
+            create_trs_,
+            npatches,
+            dof_subsets,
+            opt_.f,
+            opt_.df,
+            opt_.fdf,
+            opt_.reg,
+            partial(save_wu, opt_=opt_),
+            opt_.L1_norm,  
+            opt_.alpha_normalized,
+            opt_.w_cell_volumes.min(),
+            opt_.w_max_l1_difference,
+            w_max_l1_differences,
+            create_dof_subsets=create_dof_subsets_,
+            dir_prefix=dir_prefix
+        )
+        n_w = opt_._wd_normalized.size
+        slip_.optimize(np.zeros((n_w,)))
+        utility.clear_loggers(dir_prefix)            

@@ -17,7 +17,9 @@ class SLIP:
             Delta_min,
             Delta_max,
             sigma=1e-4,
+            sigma_upper=1e-1,
             Delta0_scal=2**-3,
+            Delta_reset_scal=2**-8,
             max_iter=4096,
             dir_prefix=".",
             log_level=logging.INFO
@@ -34,7 +36,9 @@ class SLIP:
         self._Delta_min = Delta_min
         self._Delta_max = Delta_max
         self._sigma = sigma
+        self._sigma_upper = sigma_upper
         self._Delta0_scal = Delta0_scal
+        self._Delta_reset_scal = Delta_reset_scal
         self._max_iter = max_iter
         self._dir_prefix = dir_prefix
         self._log_level = log_level
@@ -86,6 +90,7 @@ class SLIP:
         self._save_w(w0_vec, "w_%04d" % 0)
         wn_vec = w0_vec.copy()
         Delta0 = self._Delta0_scal * self._Delta_max
+        Delta_reset = self._Delta_reset_scal * self._Delta_max
         Deltan = Delta0
 
         fn, gn_vec = self._fdf(wn_vec)
@@ -93,10 +98,11 @@ class SLIP:
         aregn = self._alpha * regn
         objn  = fn + aregn
         self.log_iteration(0, objn, 0., 0., -1., False, fn, aregn, 0.)
-    
+
         subsolver = None
+        step_accepted = False
         for n in range(self._max_iter):
-            if Deltan == Delta0 or subsolver is None:
+            if step_accepted or subsolver is None:
                 c_vec = gn_vec / self._alpha
                 subsolver = self._create_subsolver(
                     c_vec=c_vec,
@@ -131,10 +137,14 @@ class SLIP:
                 aregn = aregtrial
                 objn = objtrial
                 gn_vec = self._df(wn_vec)
+                step_accepted = True
                 self.log_iteration(n + 1, objn, ared, pred, Deltan,
-                                   accept=True, fn=fn, aregn=aregn,
-                                   nrmdn=nrmdn)
-                Deltan = Delta0
+                                   accept=step_accepted, fn=fn, aregn=aregn,
+                                   nrmdn=nrmdn)  
+                if Deltan < Delta_reset:
+                    Deltan = Delta_reset
+                elif ared >= self._sigma_upper * pred:
+                    Deltan = np.min([2 * Deltan, self._Delta_max])
                 self._save_w(wn_vec, "w_%04u" % (n + 1))            
             else:
                 self.log_iteration(n + 1, objn, ared, pred, Deltan,

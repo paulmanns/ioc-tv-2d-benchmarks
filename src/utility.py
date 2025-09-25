@@ -10,6 +10,12 @@ from scipy.spatial.distance import cdist
 from petsc4py import PETSc
 
 
+def indices_to_mask(indices, shape):
+    mask = np.zeros(shape, dtype=bool)
+    mask[indices] = True
+    return mask
+
+
 def assemble_vec(a):
     V = fem.petsc.create_vector(a)
     fem.petsc.assemble_vector(V, a)

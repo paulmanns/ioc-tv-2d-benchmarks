@@ -5,6 +5,8 @@ from pathlib import Path
 
 from dolfinx import fem
 
+import src.utility as utility
+
 
 class RectanglePatchHandler:   
     def __init__(self,
@@ -88,3 +90,89 @@ class RectanglePatchHandler:
                     (np.max(wlim) - np.min(wlim)) \
                     * w_cell_volumes[self.dof_subset_mat[ix][iy]])
         return w_max_l1_differences_
+    
+
+class LPRelaxPatchHandler:   
+    def __init__(self,
+                 dof_subsets_fine,
+                 wmin,
+                 wmax,
+                 d_lp_relax,
+                 dir_prefix, 
+                 log_level=logging.INFO):
+        self._dof_subsets_fine = dof_subsets_fine
+        self._wmin = wmin
+        self._wmax = wmax
+        self._d_lp_relax = d_lp_relax
+        self._dir_prefix = dir_prefix
+        self._log_level = log_level   
+        self._setup_logging(dir_prefix, log_level)        
+
+    def _setup_logging(self, log_dir_prefix, log_level):
+        path = Path.cwd() / log_dir_prefix
+        path.mkdir(parents=True, exist_ok=True)
+        self._logger = logging.getLogger("lprelaxation_patch_creator")
+        self._log_file_handler = logging.FileHandler(
+            str(path / "lprelaxation_patch_creator.log"), mode="a"
+        )
+        self._log_file_handler.setLevel(log_level)
+        self._log_file_handler.setFormatter(
+            logging.Formatter(
+                '%(asctime)s:%(name)s:%(message)s', datefmt='%Y-%m-%d %H:%M:%S'
+            )
+        )    
+        self._logger.addHandler(self._log_file_handler)            
+        self._logger.setLevel(log_level)
+        self._logger.propagate = False
+
+    def _create_dof_subsets(self):
+        wrange = np.arange(self._wmin, self._wmax + 1)
+        fractional_component_mask = \
+            ~np.isclose(self._d_lp_relax[:, None], wrange[None, :]).any(axis=1)
+        shape_ = fractional_component_mask.shape
+        indices = range(len(self._dof_subsets_fine))
+
+        # print()
+        # print()
+        # print()
+        # print()
+
+        masks = np.array([
+            utility.indices_to_mask(self._dof_subsets_fine[i], shape_)
+            for i in indices])
+
+        intersects = lambda i: (masks[i] & fractional_component_mask).any()
+        intersecting = [i for i in indices if intersects(i)]
+        nonintersecting = [i for i in indices if not intersects(i)]
+
+        # print(masks)
+        # print(intersecting)
+        # print(nonintersecting)
+        # print()
+
+        nonintersecting_mask = np.logical_or.reduce(
+            masks[nonintersecting]
+        )
+        # print()
+
+        dof_subsets = [self._dof_subsets_fine[i] for i in intersecting]
+        if len(nonintersecting) > 0:
+            dof_subsets.append(
+                np.where(nonintersecting_mask)[0].astype(np.int32)
+            )
+
+        # print(dof_subsets)
+
+        # if len(intersecting) == 2 and len(nonintersecting) == 2:
+        #     exit(1)
+
+        # # print(self._d_lp_relax)
+        # # print(fractional_component_mask)
+        # #dofs_fractional = np.empty()
+
+        return dof_subsets
+    
+    @cached_property
+    def dof_subsets(self):
+        return self._create_dof_subsets()
+ 

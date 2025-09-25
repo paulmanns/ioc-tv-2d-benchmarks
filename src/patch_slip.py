@@ -48,8 +48,8 @@ class PatchSLIP:
     def __init__(
             self, 
             create_trs,
-            npatches,
-            dof_subsets,            
+            n_default_patches,
+            default_dof_subsets,            
             f,
             df,
             fdf,
@@ -60,6 +60,7 @@ class PatchSLIP:
             Delta_min,
             Delta_max,
             max_l1_differences,
+            create_dof_subsets=None,
             sigma=1e-4,
             Delta0_scal=2**-3,
             max_iter=4096,
@@ -67,8 +68,8 @@ class PatchSLIP:
             log_level=logging.INFO
         ):
         self._create_subsolver = create_trs
-        self._npatches = npatches
-        self._dof_subsets = dof_subsets
+        self._n_default_patches = n_default_patches
+        self._default_dof_subsets = default_dof_subsets
         self._f = f
         self._df = df
         self._fdf = fdf
@@ -79,6 +80,7 @@ class PatchSLIP:
         self._Delta_min = Delta_min
         self._Delta_max = Delta_max
         self._max_l1_differences = max_l1_differences
+        self._create_dof_subsets = create_dof_subsets
         self._sigma = sigma
         self._Delta0_scal = Delta0_scal
         self._max_iter = max_iter
@@ -110,7 +112,6 @@ class PatchSLIP:
                                 + "    pid             f           aTV           |d|")
                 self._logger.info("")
 
-
     def log_iteration(self, n, objn, ared, pred, Delta, pid, code, 
                       fn, aregn, nrmdn):
         with np.errstate(divide='ignore', invalid='ignore'):        
@@ -125,9 +126,23 @@ class PatchSLIP:
                 n, objn, ared, pred, Delta, pid) + extra)
             )
 
-    def create_subsolvers(self, c_vec, w_vec, Delta):
+    def create_subsolvers(self, c_vec, w_vec, Delta, n):
+        if self._create_dof_subsets is not None:
+            dof_indices = self._create_dof_subsets(
+                c_vec=c_vec,
+                w_vec=w_vec,
+                Delta=Delta,
+                n=n,
+                dir_prefix=self._dir_prefix,
+                log_level=self._log_level,
+            )
+            n_patches = len(dof_indices)
+        else:
+            n_patches = self._n_default_patches
+            dof_indices = self._default_dof_subsets
+
         subsolvers = []
-        for i in range(self._npatches):
+        for i in range(n_patches):
             subsolvers.append(
                 self._create_subsolver(
                     c_vec=c_vec,
@@ -135,7 +150,7 @@ class PatchSLIP:
                     Delta=Delta,
                     dir_prefix=self._dir_prefix,
                     log_level=self._log_level,
-                    dof_indices=self._dof_subsets[i]
+                    dof_indices=dof_indices[i]
             ))
         return subsolvers
 
@@ -165,9 +180,11 @@ class PatchSLIP:
             self.log_headlines(n)
 
             c_vec = gn_vec / self._alpha
-            subsolvers = self.create_subsolvers(c_vec, wn_vec, Delta0)
+            subsolvers = self.create_subsolvers(c_vec, wn_vec, Delta0, n)
+            assert len(subsolvers) >= 1
+
             admissible_set = AdmissibleSet()
-            working_set = WorkingSet(self._npatches)  
+            working_set = WorkingSet(len(subsolvers))
             
             for k in range(max_Delta_reductions):
                 Deltak = Delta0 * 2**-k
