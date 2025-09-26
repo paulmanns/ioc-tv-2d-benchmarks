@@ -294,7 +294,7 @@ class PatchSLIP:
             objn  = fn + aregn
             self._save_w(wn_vec, "w_%04u" % (n + 1))            
         else:
-            self._logger.info("Iteration limit reached." % n)
+            self._logger.info("Iteration limit (%04d) reached." % n)
 
         return wn_vec
     
