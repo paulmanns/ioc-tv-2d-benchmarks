@@ -89,6 +89,9 @@ class LPRelax:
             <= self._vol_scal * self._Delta
         )
 
+        dof_invmask = np.full(self._w_vec.shape, True)
+        dof_invmask[self._dof_indices] = False        
+
         # TV contribution in the interior of the domain
         self.V_int = self._lp.addVar(obj=1., lb=0., vtype=grb.GRB.CONTINUOUS)
         n_tv_int_slack = self._tve._ido_csr.shape[0]
@@ -98,13 +101,17 @@ class LPRelax:
             vtype=grb.GRB.CONTINUOUS
         )        
         self._lp.addConstr(
-             self._tve._ido_csr[:, self._dof_indices] \
+            self._tve._ido_csr[:, self._dof_indices] \
                 @ (self._d + self._w_vec[self._dof_indices]) \
+            + self._tve._ido_csr[:, dof_invmask] \
+                @ self._w_vec[dof_invmask] \
             <= self._tv_int_slack
         )
         self._lp.addConstr(
             -self._tve._ido_csr[:, self._dof_indices] \
                 @ (self._d + self._w_vec[self._dof_indices]) \
+            - self._tve._ido_csr[:, dof_invmask] \
+                @ self._w_vec[dof_invmask] \
             <= self._tv_int_slack
         )
         self._lp.addConstr(
@@ -123,13 +130,17 @@ class LPRelax:
                 vtype=grb.GRB.CONTINUOUS
             )        
             self._lp.addConstr(
-                 self._tve._bdo_csr[:, self._dof_indices] \
+                self._tve._bdo_csr[:, self._dof_indices] \
                     @ (self._d + self._w_vec[self._dof_indices])
+                + self._tve._bdo_csr[:, dof_invmask] \
+                    @ self._w_vec[dof_invmask] \
                 <= self._tv_bnd_slack
             )
             self._lp.addConstr(
                 -self._tve._bdo_csr[:, self._dof_indices] \
                     @ (self._d + self._w_vec[self._dof_indices])
+                - self._tve._bdo_csr[:, dof_invmask] \
+                    @ self._w_vec[dof_invmask] \
                 <= self._tv_bnd_slack
             )
             self._lp.addConstr(

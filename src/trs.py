@@ -98,8 +98,11 @@ class TRS:
             <= self._vol_scal * self._Delta
         )
 
+        dof_invmask = np.full(self._w_vec.shape, True)
+        dof_invmask[self._dof_indices] = False
+
         # TV contribution in the interior of the domain
-        self.V_int = self._ilp.addVar(obj=1., lb=0., vtype=grb.GRB.CONTINUOUS)
+        self._V_int = self._ilp.addVar(obj=1., lb=0., vtype=grb.GRB.CONTINUOUS)
         n_tv_int_slack = self._tve._ido_csr.shape[0]
         self._tv_int_slack = self._ilp.addMVar(
             n_tv_int_slack,
@@ -107,21 +110,25 @@ class TRS:
             vtype=grb.GRB.CONTINUOUS
         )        
         self._ilp.addConstr(
-             self._tve._ido_csr[:, self._dof_indices] \
+            self._tve._ido_csr[:, self._dof_indices] \
                 @ (self._d + self._w_vec[self._dof_indices]) \
+            + self._tve._ido_csr[:, dof_invmask] \
+                @ self._w_vec[dof_invmask] \
             <= self._tv_int_slack
         )
         self._ilp.addConstr(
             -self._tve._ido_csr[:, self._dof_indices] \
                 @ (self._d + self._w_vec[self._dof_indices]) \
+            - self._tve._ido_csr[:, dof_invmask] \
+                @ self._w_vec[dof_invmask] \
             <= self._tv_int_slack
         )
         self._ilp.addConstr(
-            grb.quicksum(self._tv_int_slack) <= self._tve._c_tv_tvh * self.V_int
+            grb.quicksum(self._tv_int_slack) <= self._tve._c_tv_tvh * self._V_int
         )        
 
         # TV contribution on the boundary of the domain for Dirichlet boundary
-        self.V_bnd = self._ilp.addVar(
+        self._V_bnd = self._ilp.addVar(
             obj=1., lb=0., vtype=grb.GRB.CONTINUOUS
         )        
         if self._bnd:
@@ -132,17 +139,21 @@ class TRS:
                 vtype=grb.GRB.CONTINUOUS
             )        
             self._ilp.addConstr(
-                 self._tve._bdo_csr[:, self._dof_indices] \
+                self._tve._bdo_csr[:, self._dof_indices] \
                     @ (self._d + self._w_vec[self._dof_indices])
+                + self._tve._bdo_csr[:, dof_invmask] \
+                    @ self._w_vec[dof_invmask] \
                 <= self._tv_bnd_slack
             )
             self._ilp.addConstr(
                 -self._tve._bdo_csr[:, self._dof_indices] \
                     @ (self._d + self._w_vec[self._dof_indices])
+                - self._tve._bdo_csr[:, dof_invmask] \
+                    @ self._w_vec[dof_invmask] \
                 <= self._tv_bnd_slack
             )
             self._ilp.addConstr(
-                grb.quicksum(self._tv_bnd_slack) <= self.V_bnd
+                grb.quicksum(self._tv_bnd_slack) <= self._V_bnd
             )
 
         if self._cuts:
@@ -188,8 +199,8 @@ class TRS:
     def tvh_cb(self, model, where):
         if where == grb.GRB.Callback.MIPSOL:
             d_vec = model.cbGetSolution(self._d)
-            V_int_sca = model.cbGetSolution(self.V_int)
-            V_bnd_sca = model.cbGetSolution(self.V_bnd)
+            V_int_sca = model.cbGetSolution(self._V_int)
+            V_bnd_sca = model.cbGetSolution(self._V_bnd)
             wtrial_vec = self._w_vec.copy()
             wtrial_vec[self._dof_indices] += d_vec
             tvh_, Mdivphi = self._tvh.eval_tvh(wtrial_vec, self._bnd)
@@ -212,7 +223,7 @@ class TRS:
                 or (V_int_sca == 0. and V_trial_int_sca > 0.):
                 model.cbLazy(
                     Mdivphi[self._dof_indices] @ self._d 
-                    <= self.V_int - Mdivphi @ self._w_vec
+                    <= self._V_int - Mdivphi @ self._w_vec
                 )
                 model.cbSetSolution(self._d, d_vec)
                 model.cbSetSolution(self._d_slack, np.abs(d_vec))
@@ -220,13 +231,13 @@ class TRS:
                     self._tv_int_slack,
                     np.abs(self._tve._ido_csr @ wtrial_vec)
                 )
-                model.cbSetSolution(self.V_int, V_trial_int_sca)
+                model.cbSetSolution(self._V_int, V_trial_int_sca)
                 if self._bnd:
                     model.cbSetSolution(
                         self._tv_bnd_slack,
                         np.abs(self._tve._bdo_csr @ wtrial_vec)
                     )
-                    model.cbSetSolution(self.V_bnd, V_bnd_sca)
+                    model.cbSetSolution(self._V_bnd, V_bnd_sca)
                 model.cbUseSolution()
                 self._logger.info("tvh constraint added at  %d" 
                                   % self.tvh_ctr)
@@ -267,7 +278,7 @@ class TRS:
 
         if self._tvh is not None:
             self._logger.info(
-                "%04u,%02u:TV/c   =  %.2e" % (n, k, self.V_int.x + self.V_bnd.x)
+                "%04u,%02u:TV/c   =  %.2e" % (n, k, self._V_int.x + self._V_bnd.x)
             )
             wtrial_vec = np.rint(self._w_vec)
             wtrial_vec[self._dof_indices] += self._d.x
@@ -277,7 +288,7 @@ class TRS:
             )
         obj = self._ilp.getObjective().getValue() - self.reg_offset
         d = np.zeros_like(self._w_vec)
-        d[self._dof_indices] = self._d.x
+        d[self._dof_indices] = self._d.x       
         return obj, d
     
 #TODO: scaling
