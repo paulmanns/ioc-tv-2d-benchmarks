@@ -7,18 +7,21 @@ class AdmissibleSet:
     def __init__(self):
         self._data = dict()
 
-    def insert(self, k, pid, ared, d):
+    def insert(self, k, pid, ared, pred, d):
         assert (k, pid) not in self._data
-        self._data[(k, pid)] = (ared, d)
+        self._data[(k, pid)] = (ared, pred, d)
 
     def remove(self, k, pid):
         self._data.pop((k, pid))
 
     def ared(self, k, pid):
         return self._data[(k, pid)][0]
-    
-    def d(self, k, pid):
+
+    def pred(self, k, pid):
         return self._data[(k, pid)][1]
+        
+    def d(self, k, pid):
+        return self._data[(k, pid)][2]
 
     def argmax_ared(self):
         return max(self._data, key=lambda k: self._data.get(k)[0])
@@ -62,7 +65,9 @@ class PatchSLIP:
             max_l1_differences,
             create_dof_subsets=None,
             sigma=1e-4,
+            sigma_upper=1e-1,
             Delta0_scal=2**-3,
+            Delta_reset_scal=2**-10,
             max_iter=4096,
             dir_prefix=".",
             log_level=logging.INFO
@@ -82,7 +87,9 @@ class PatchSLIP:
         self._max_l1_differences = max_l1_differences
         self._create_dof_subsets = create_dof_subsets
         self._sigma = sigma
+        self._sigma_upper = sigma_upper
         self._Delta0_scal = Delta0_scal
+        self._Delta_reset_scal = Delta_reset_scal
         self._max_iter = max_iter
         self._dir_prefix = dir_prefix
         self._log_level = log_level
@@ -159,10 +166,13 @@ class PatchSLIP:
         wn_vec = w0_vec.copy()
 
         Delta0 = self._Delta0_scal * self._Delta_max
+        Delta_reset = self._Delta_reset_scal * self._Delta_max
         max_l1_difference = np.max(self._max_l1_differences)
-        while Delta0 / 2 >= max_l1_difference:
-            Delta0 /= 2
-        max_Delta_reductions = np.rint(np.log2(Delta0 / self._Delta_min)).astype(int) + 1
+        
+        while Delta_reset / 2 >= max_l1_difference:
+            Delta_reset /= 2
+
+        max_Delta_reductions = np.rint(np.log2(Delta_reset / self._Delta_min)).astype(int) + 1
 
         fn, gn_vec = self._fdf(wn_vec)
         regn  = self._reg(wn_vec)
@@ -214,7 +224,7 @@ class PatchSLIP:
                     code = 'D'        # D = Discard
                     if pred_positive and lo_ared[i] >= self._sigma * lo_pred[i]:
                         admissible_set.insert(
-                            k, pid, lo_ared[i], np.rint(lo_d[i])
+                            k, pid, lo_ared[i], lo_pred[i], np.rint(lo_d[i])
                         )
                         code = 'S'    # S = Sufficient decrease
                     elif pred_positive and \
@@ -223,19 +233,19 @@ class PatchSLIP:
                         < self._sigma * lo_pred[i] + LnablaF * Deltak:
                         code = 'R'    # R = Reinsert
                         working_set.insert(k + 1, pid)
-                    working_set.remove(k, pid)
                     self.log_iteration(
                         n, lo_objtrial[i], lo_ared[i], lo_pred[i], Deltak, pid, 
                         code, fn, aregn, self._norm(np.rint(lo_d[i]))
                     )                
+                    working_set.remove(k, pid)
             else:
-                self._logger.info("!%4u: trust-region radius contracted." % n)
+                self._logger.info("!%4u   trust-region radius contracted." % n)
             if Deltak < self._Delta_min:
-                self._logger.warning("!%4u: trust-region contraction, " \
+                self._logger.warning("!%4u   trust-region contraction, " \
                                      "incorrect computation of " \
                                      "max_Delta_reductions." % n)            
             if admissible_set.empty():
-                self._logger.info("!%4u: set of admissible patches is empty." 
+                self._logger.info("!%4u   set of admissible patches is empty." 
                                   % n)
                 break
             
@@ -250,20 +260,31 @@ class PatchSLIP:
                 regn_trial = self._reg(wn_vec + d_vec_tmp)
                 aregn_trial = self._alpha * regn_trial
                 objn_trial  = fn_trial + aregn_trial
+                if nacc == 0:
+                    ared = admissible_set.ared(k, pid)
+                    pred = admissible_set.pred(k, pid)
+                    assert ared >= self._sigma * pred
+                    if ared >= self._sigma_upper * pred:
+                        Delta0 = 2**-(k - 1) * Delta0
+                        if Delta0 / 2 >= max_l1_difference:
+                            Delta0 /= 2
+                    else:
+                        Delta0 = 2**-k * Delta0
                 if objn > objn_trial:
                     nacc += 1
                     self.log_iteration(
-                        n, objn_trial, objn - objn_trial, 0., Deltak, pid, 'A',
+                        n, objn_trial, objn - objn_trial, 0., 0., pid, 'A',
                         fn, aregn, self._norm(d_vec_tmp)
                     )
                     dacc_vec = d_vec_tmp
                     objn = objn_trial
                 else:
                     self.log_iteration(
-                        n, objn_trial, objn - objn_trial, 0., Deltak, pid, 'R',
+                        n, objn_trial, objn - objn_trial, 0., 0., pid, 'R',
                         fn, aregn_trial, self._norm(d_vec_tmp)
                     )            
                 admissible_set.remove(k, pid)
+            Delta0 = np.max([Delta0, Delta_reset])
             assert nacc >= 1
 
             wn_vec += dacc_vec
