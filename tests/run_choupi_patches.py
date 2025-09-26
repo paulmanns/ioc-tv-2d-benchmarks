@@ -15,7 +15,7 @@ def save_wu(w_vec, fn, opt_):
     opt_.save_u4w(w_vec, "u4" + fn)
 
 
-def run_choupi_patches(cuts_=False, npx=2, npy=2, overlapx=0.2, overlapy=0.2):
+def run_choupi_patches(cuts_=False, npx=2, npy=2, overlapx=0.125, overlapy=0.125):
     for use_tvh in [False, True]:
         np.random.seed(25092025)
         dir_prefix = "choupi_%d_%d_patches_%d_%d" \
@@ -87,7 +87,7 @@ def create_dof_subsets_lp_relax(
 
 
 def run_choupi_patches_lprelax(
-        cuts_=False, npx=4, npy=4, overlapx=0.2, overlapy=0.2
+        cuts_=False, npx=4, npy=4, overlapx=0.125, overlapy=0.125
     ):
     for use_tvh in [False, True]:
         np.random.seed(25092025)
