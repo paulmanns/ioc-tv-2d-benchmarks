@@ -20,7 +20,7 @@ def run_choupi_patches(cuts_=False, npx=2, npy=2, overlapx=0.125, overlapy=0.125
         np.random.seed(25092025)
         dir_prefix = "choupi_%d_%d_patches_%d_%d" \
             % (np.int32(use_tvh), cuts_, npx, npy)
-        opt_ = opt.Opt(dir_prefix=dir_prefix, use_tvh=use_tvh, nx_fine=32)
+        opt_ = opt.Opt(dir_prefix=dir_prefix, use_tvh=use_tvh)
         rpc = pd.RectanglePatchHandler(
             opt_.w_space, 
             npx,
