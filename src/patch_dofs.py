@@ -132,11 +132,6 @@ class LPRelaxPatchHandler:
         shape_ = fractional_component_mask.shape
         indices = range(len(self._dof_subsets_fine))
 
-        # print()
-        # print()
-        # print()
-        # print()
-
         masks = np.array([
             utility.indices_to_mask(self._dof_subsets_fine[i], shape_)
             for i in indices])
@@ -144,31 +139,15 @@ class LPRelaxPatchHandler:
         intersects = lambda i: (masks[i] & fractional_component_mask).any()
         intersecting = [i for i in indices if intersects(i)]
         nonintersecting = [i for i in indices if not intersects(i)]
-
-        # print(masks)
-        # print(intersecting)
-        # print(nonintersecting)
-        # print()
-
         nonintersecting_mask = np.logical_or.reduce(
             masks[nonintersecting]
         )
-        # print()
 
         dof_subsets = [self._dof_subsets_fine[i] for i in intersecting]
         if len(nonintersecting) > 0:
             dof_subsets.append(
                 np.where(nonintersecting_mask)[0].astype(np.int32)
             )
-
-        # print(dof_subsets)
-
-        # if len(intersecting) == 2 and len(nonintersecting) == 2:
-        #     exit(1)
-
-        # # print(self._d_lp_relax)
-        # # print(fractional_component_mask)
-        # #dofs_fractional = np.empty()
 
         return dof_subsets
     

@@ -147,12 +147,14 @@ class SLIP:
                     Deltan = np.min([2 * Deltan, self._Delta_max])
                 self._save_w(wn_vec, "w_%04u" % (n + 1))            
             else:
+                step_accepted = False
                 self.log_iteration(n + 1, objn, ared, pred, Deltan,
                                    accept=False, fn=fn, aregn=aregn,
                                    nrmdn=nrmdn)
                 Deltan /= 2.
                 self._logger.debug('Reject step.')
             if Deltan < self._Delta_min:
+                step_accepted = False
                 self._logger.info('Trust-region radius contracted.')
                 break
         else:

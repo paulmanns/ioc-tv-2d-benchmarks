@@ -45,9 +45,9 @@ class TRS:
 
         # Constants for control flow of subproblem solver.
         self.TVH_VIOLATION_TOL = 1e-10
-        self.MIN_TIME = 180
+        self.MIN_TIME = 10
         self.MIN_DELTA_FOR_EARLY_TERMINATION = 8 * vol_vec.min()
-        self.MIN_ACCEPTABLE_TIME_FOR_LARGE_DELTA = 300
+        self.ACCEPTABLE_TIME_FOR_LARGE_DELTA = 300
         self.MAX_TIME_FOR_LARGE_DELTA = 3600
 
         # Create subproblem Gurobi model.
@@ -176,15 +176,18 @@ class TRS:
                     pred_bst = -(objbst - self.reg_offset)
                     if pred_bst > 1e-7:
                         model.terminate()
-                elif time.time() - self.start_time \
-                        >= self.MIN_ACCEPTABLE_TIME_FOR_LARGE_DELTA:
+                else:
                     objbst = model.cbGet(grb.GRB.Callback.MIP_OBJBST)
                     objbnd = model.cbGet(grb.GRB.Callback.MIP_OBJBND)
                     pred_bst = -(objbst - self.reg_offset)
                     pred_bnd = -(objbnd - self.reg_offset)           
-                    if np.abs(objbst - objbnd) / np.abs(objbst) <= 1. \
-                        and pred_bnd > 1e-7 and pred_bst > 1e-7:
+                    if pred_bst >= 0.5*pred_bnd and pred_bnd > 1e-7:
                         model.terminate()
+                    elif time.time() - self.start_time \
+                            >= self.ACCEPTABLE_TIME_FOR_LARGE_DELTA \
+                        and np.abs(objbst - objbnd) / np.abs(objbst) <= 1. \
+                            and pred_bnd > 1e-7 and pred_bst > 1e-7:
+                            model.terminate()
             else:
                 objbst = model.cbGet(grb.GRB.Callback.MIP_OBJBST)
                 objbnd = model.cbGet(grb.GRB.Callback.MIP_OBJBND)     
