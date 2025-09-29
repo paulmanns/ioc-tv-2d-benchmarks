@@ -13,10 +13,10 @@ def save_wu(w_vec, fn, opt_):
 
 
 def run_ad(cuts_=False):
-    for use_tvh in [False, True]:
+    for use_tvh in [True]:
         np.random.seed(25092025)
         dir_prefix = "ad_%d_%d" % (np.int32(use_tvh), cuts_)
-        opt_ = opt.Opt(dir_prefix=dir_prefix, use_tvh=use_tvh, nx_fine=128)
+        opt_ = opt.Opt(dir_prefix=dir_prefix, use_tvh=use_tvh, nx_fine=64)
         create_trs_ = partial(trs.ad_create_trs, opt_=opt_, cuts_=cuts_)
         slip_ = slip.SLIP(
             create_trs_,

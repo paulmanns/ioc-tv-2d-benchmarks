@@ -161,16 +161,10 @@ class TRS:
     
     def update_radius(self, Delta):
         self._Delta = Delta
-        warmstart_infeasible = \
-            self._vol_scal * self._vol_vec[self._dof_indices] @ self._d.x \
-            > self._vol_scal * Delta
         self._ilp.addConstr(
             self._vol_scal * self._vol_vec[self._dof_indices] @ self._d_slack 
             <= self._vol_scal * self._Delta
         )
-
-        if warmstart_infeasible:
-            self._ilp.reset()
     
     def incb_early_termination_handler(self, model, where):
         if where == grb.GRB.Callback.MIP \
