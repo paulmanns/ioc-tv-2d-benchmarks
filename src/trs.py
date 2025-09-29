@@ -204,7 +204,8 @@ class TRS:
                     objbnd = model.cbGet(grb.GRB.Callback.MIP_OBJBND)
                     pred_bst = -(objbst - self.reg_offset)
                     pred_bnd = -(objbnd - self.reg_offset)   
-                    self._logger.info("Delta large: %.4e >= 0.5 * %.4e ?" 
+                    if pred_bst < 0:
+                        self._logger.info("Delta large: %.4e >= 0.5 * %.4e ?" 
                                       % (pred_bst, pred_bnd))
                     if pred_bst >= 0.5*pred_bnd and pred_bnd > 1e-7:
                         model.terminate()
@@ -218,7 +219,8 @@ class TRS:
                 objbnd = model.cbGet(grb.GRB.Callback.MIP_OBJBND)     
                 pred_bst = -(objbst - self.reg_offset)
                 pred_bnd = -(objbnd - self.reg_offset)
-                self._logger.info("Delta small: %.4e >= 0.5 * %.4e ?" 
+                if pred_bst < 0:                
+                    self._logger.info("Delta small: %.4e >= 0.5 * %.4e ?" 
                                     % (pred_bst, pred_bnd))
                 if pred_bst >= 0.5*pred_bnd and pred_bnd > 1e-7:
                     model.terminate()
