@@ -183,7 +183,7 @@ class TRS:
             self._V_int.Start = \
                 np.max([np.sum(tv_int_slack) / self._tve._c_tv_tvh , V_int_tvh])
             
-            if not self._bnd:
+            if self._bnd:
                 tv_bnd_slack = np.abs(self._tve._bdo_csr @ self._w_vec)
                 self._tv_bnd_slack.Start = tv_bnd_slack.tolist()
                 self._V_bnd.Start = np.sum(tv_bnd_slack)
