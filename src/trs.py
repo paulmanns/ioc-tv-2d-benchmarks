@@ -170,24 +170,7 @@ class TRS:
         )
 
         if warmstart_infeasible:
-            self._logger.info("warmstart infeasible, providing d = 0.")
-            self._d.Start = np.zeros((self._dof_indices.size)).tolist()
-            self._d_slack.Start = np.zeros((self._dof_indices.size)).tolist()
-            tv_int_slack = np.abs(self._tve._ido_csr @ self._w_vec)
-            self._tv_int_slack.Start = tv_int_slack.tolist()
-            
-            if self._tvh is not None:
-                V_int_tvh, _ = self._tvh.eval_tvh(self._w_vec, False)
-            else:
-                V_int_tvh = 0.
-            self._V_int.Start = \
-                np.max([np.sum(tv_int_slack) / self._tve._c_tv_tvh , V_int_tvh])
-            
-            if self._bnd:
-                tv_bnd_slack = np.abs(self._tve._bdo_csr @ self._w_vec)
-                self._tv_bnd_slack.Start = tv_bnd_slack.tolist()
-                self._V_bnd.Start = np.sum(tv_bnd_slack)
-
+            self._ilp.reset()
     
     def incb_early_termination_handler(self, model, where):
         if where == grb.GRB.Callback.MIP \
@@ -280,9 +263,30 @@ class TRS:
             self.tvh_ctr += 1
         self.incb_early_termination_handler(model, where)
 
+    def set_zero(self):
+        self._logger.info("Providing d = 0.")
+        self._d.Start = np.zeros((self._dof_indices.size)).tolist()
+        self._d_slack.Start = np.zeros((self._dof_indices.size)).tolist()
+        tv_int_slack = np.abs(self._tve._ido_csr @ self._w_vec)
+        self._tv_int_slack.Start = tv_int_slack.tolist()
+        
+        if self._tvh is not None:
+            V_int_tvh, _ = self._tvh.eval_tvh(self._w_vec, False)
+        else:
+            V_int_tvh = 0.
+        self._V_int.Start = \
+            np.max([np.sum(tv_int_slack) / self._tve._c_tv_tvh , V_int_tvh])
+        
+        if self._bnd:
+            tv_bnd_slack = np.abs(self._tve._bdo_csr @ self._w_vec)
+            self._tv_bnd_slack.Start = tv_bnd_slack.tolist()
+            self._V_bnd.Start = np.sum(tv_bnd_slack)
+
     def solve(self, n, k, reg_offset):
         path = Path.cwd() / self._dir_prefix / "grb_trs"
         path.mkdir(parents=True, exist_ok=True)
+
+        self.set_zero()
 
         self._ilp.setParam('OutputFlag', 0)
         self._ilp.setParam('LogToConsole', 0)
