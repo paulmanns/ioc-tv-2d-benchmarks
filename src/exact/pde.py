@@ -1,0 +1,132 @@
+import numpy as np
+from functools import cached_property
+from scipy.sparse.linalg import factorized
+
+# dolfinx-related imports
+import dolfinx.fem.petsc
+import ufl
+from dolfinx import mesh, fem
+from mpi4py import MPI
+from petsc4py import PETSc
+
+# imports from this package
+import src.utility as utility
+
+class PDE:
+    def __init__(self, xlim, ylim, nx, ny, nu, f_fun):
+        self._xlim = xlim
+        self._ylim = ylim
+        self._nx = nx
+        self._ny = ny
+        self._nu = nu
+        self._f_fun = f_fun
+        self._create_mesh_and_spaces()
+        self._create_fem_model()
+        self._setup_boundary_condition()
+        self._setup_f()
+
+    def _create_mesh_and_spaces(self):
+        pt_bottom_left = np.array([self._xlim[0], self._ylim[0]])
+        pt_top_right = np.array([self._xlim[1], self._ylim[1]])
+        self._mesh = mesh.create_rectangle(
+            MPI.COMM_WORLD,
+            points=((pt_bottom_left, pt_top_right)),
+            n=(self._nx, self._ny),
+            cell_type=mesh.CellType.triangle,
+            diagonal=mesh.DiagonalType.crossed
+        )
+        self._mesh.topology.create_connectivity(
+            self._mesh.topology.dim, self._mesh.topology.dim
+        )
+        self._DG0 = fem.functionspace(self._mesh, ("DG", 0))
+        self._CG1 = fem.functionspace(self._mesh, ("Lagrange", 1))
+
+    def _create_fem_model(self):
+        u = ufl.TrialFunction(self._CG1)
+        v = ufl.TestFunction(self._CG1)
+        w = ufl.TrialFunction(self._DG0)
+        v_dg0 = ufl.TestFunction(self._DG0)
+        self._A = utility.assemble_csr(fem.form(
+            (self._nu * ufl.inner(ufl.grad(u), ufl.grad(v)) + u*v)*ufl.dx
+        ))
+        self._MCGCG = utility.assemble_csr(fem.form(u*v*ufl.dx))
+        self._MCGDG = utility.assemble_csr(fem.form(w*v*ufl.dx))
+        self._MDGDG = utility.assemble_csr(fem.form(v_dg0*w*ufl.dx))
+
+    def _setup_boundary_condition(self):
+        self._bc0_facets = mesh.locate_entities_boundary(
+            self._mesh, dim=(self._mesh.topology.dim - 1),
+            marker=lambda x:
+                np.logical_or(
+                    np.logical_or(
+                        np.isclose(x[0], self._xlim.min()),
+                        np.isclose(x[0], self._xlim.max()),
+                    ),
+                    np.logical_or(
+                        np.isclose(x[1], self._ylim.min()),
+                        np.isclose(x[1], self._ylim.max()),
+                    )
+                )
+        )
+        self._bc0_dofs = fem.locate_dofs_topological(
+            V=self._CG1, entity_dim=1, entities=self._bc0_facets
+        )
+        self._bc0_val = 0.
+        self._bc0 = fem.dirichletbc(
+            value=PETSc.ScalarType(self._bc0_val),
+            dofs=self._bc0_dofs,
+            V=self._CG1
+        )
+
+        ndof_CG1 = self._CG1.dofmap.index_map.size_global \
+            * self._CG1.dofmap.index_map_bs
+        diag = np.ones((ndof_CG1,))
+        diag[self._bc0_dofs] = 0.
+        self._bc0_P = np.diag(diag)
+        self._bc0_vec = np.zeros((ndof_CG1,))
+        self._bc0_vec[self._bc0_dofs] = self._bc0_val    
+
+        bc0_dof_mask = np.full((ndof_CG1,), False)
+        bc0_dof_mask[self._bc0_dofs] = True
+
+        # Setup a lifting approach for the Dirichlet boundary conditions
+        self._bc0_A = self._A.copy()
+        self._bc0_A_rhs_vec = self._bc0_A[:,bc0_dof_mask] \
+            @ self._bc0_vec[bc0_dof_mask]
+        self._bc0_A_rhs_vec[bc0_dof_mask] = 0.
+        self._bc0_A[self._bc0_dofs,:] = 0.
+        self._bc0_A[:,self._bc0_dofs] = 0.
+        for dof in self._bc0_dofs:
+            self._bc0_A[dof, dof] = 1.
+
+        assert np.allclose(self._bc0_A_rhs_vec, 
+                           np.zeros_like(self._bc0_A_rhs_vec))
+        
+    def _setup_f(self):
+        f = fem.Function(self._DG0)
+        f.interpolate(lambda x: self._f_fun(x[0], x[1]))
+        self._f_vec = f.x.array        
+        
+    @cached_property
+    def _PbcMCGDG(self):
+        return self._bc0_P @ self._MCGDG
+
+    @cached_property
+    def _Abc_fac(self):
+        return factorized(self._bc0_A)
+
+    @cached_property
+    def _AbcT_fac(self):
+        return factorized(self._bc0_A.T)
+
+    def solve(self, w_dg0_vec):
+        rhs_vec = self._PbcMCGDG @ (w_dg0_vec + self._f_vec) \
+            + self._bc0_vec - self._bc0_A_rhs_vec
+        u_vec = self._Abc_fac(rhs_vec)
+        assert np.allclose(u_vec[self._bc0_dofs], 
+                           self._bc0_vec[self._bc0_dofs])
+        return u_vec
+
+    def solve_adjoint(self, djdu_cg1_vec):
+        return self._AbcT_fac(-self._MCGCG @ djdu_cg1_vec)
+    

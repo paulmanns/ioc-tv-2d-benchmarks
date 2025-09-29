@@ -161,10 +161,33 @@ class TRS:
     
     def update_radius(self, Delta):
         self._Delta = Delta
+        warmstart_infeasible = \
+            self._vol_scal * self._vol_vec[self._dof_indices] @ self._d.x \
+            > self._vol_scal * Delta
         self._ilp.addConstr(
             self._vol_scal * self._vol_vec[self._dof_indices] @ self._d_slack 
             <= self._vol_scal * self._Delta
         )
+
+        if warmstart_infeasible:
+            self._logger.info("warmstart infeasible, providing d = 0.")
+            self._d.Start = np.zeros((self._dof_indices.size)).tolist()
+            self._d_slack.Start = np.zeros((self._dof_indices.size)).tolist()
+            tv_int_slack = np.abs(self._tve._ido_csr @ self._w_vec)
+            self._tv_int_slack.Start = tv_int_slack.tolist()
+            
+            if self._tvh is not None:
+                V_int_tvh, _ = self._tvh.eval_tvh(self._w_vec, False)
+            else:
+                V_int_tvh = 0.
+            self._V_int.Start = \
+                np.max([np.sum(tv_int_slack) / self._tve._c_tv_tvh , V_int_tvh])
+            
+            if not self._bnd:
+                tv_bnd_slack = np.abs(self._tve._bdo_csr @ self._w_vec)
+                self._tv_bnd_slack.Start = tv_bnd_slack.tolist()
+                self._V_bnd.Start = np.sum(tv_bnd_slack)
+
     
     def incb_early_termination_handler(self, model, where):
         if where == grb.GRB.Callback.MIP \
@@ -180,7 +203,9 @@ class TRS:
                     objbst = model.cbGet(grb.GRB.Callback.MIP_OBJBST)
                     objbnd = model.cbGet(grb.GRB.Callback.MIP_OBJBND)
                     pred_bst = -(objbst - self.reg_offset)
-                    pred_bnd = -(objbnd - self.reg_offset)           
+                    pred_bnd = -(objbnd - self.reg_offset)   
+                    self._logger.info("Delta large: %.4e >= 0.5 * %.4e ?" 
+                                      % (pred_bst, pred_bnd))
                     if pred_bst >= 0.5*pred_bnd and pred_bnd > 1e-7:
                         model.terminate()
                     elif time.time() - self.start_time \
@@ -192,7 +217,9 @@ class TRS:
                 objbst = model.cbGet(grb.GRB.Callback.MIP_OBJBST)
                 objbnd = model.cbGet(grb.GRB.Callback.MIP_OBJBND)     
                 pred_bst = -(objbst - self.reg_offset)
-                pred_bnd = -(objbnd - self.reg_offset)           
+                pred_bnd = -(objbnd - self.reg_offset)
+                self._logger.info("Delta small: %.4e >= 0.5 * %.4e ?" 
+                                    % (pred_bst, pred_bnd))
                 if pred_bst >= 0.5*pred_bnd and pred_bnd > 1e-7:
                     model.terminate()
 

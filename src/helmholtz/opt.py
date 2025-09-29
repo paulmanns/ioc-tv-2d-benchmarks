@@ -85,7 +85,7 @@ class Opt:
         path.mkdir(parents=True, exist_ok=True)
         self._logger = logging.getLogger("opt")
         self._log_file_handler = logging.FileHandler(
-            str(path / "opt_helmholtz.log"), mode="a"
+            str(path / "opt.log"), mode="a"
         )
         self._log_file_handler.setLevel(log_level)
         self._log_file_handler.setFormatter(
