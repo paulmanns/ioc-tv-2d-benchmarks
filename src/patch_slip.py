@@ -99,16 +99,17 @@ class PatchSLIP:
         path = Path.cwd() / log_dir_prefix
         path.mkdir(parents=True, exist_ok=True)
         self._logger = logging.getLogger("patch_slip")
-        self._log_file_handler = logging.FileHandler(
-            str(path / "patch_slip.log"), mode="a"
-        )
-        self._log_file_handler.setLevel(log_level)
-        self._log_file_handler.setFormatter(
-            logging.Formatter(
-                '%(asctime)s:%(name)s:%(message)s', datefmt='%Y-%m-%d %H:%M:%S'
+        if not len(self._logger.handlers):
+            self._log_file_handler = logging.FileHandler(
+                str(path / "patch_slip.log"), mode="a"
             )
-        )    
-        self._logger.addHandler(self._log_file_handler)            
+            self._log_file_handler.setLevel(log_level)
+            self._log_file_handler.setFormatter(
+                logging.Formatter(
+                    '%(asctime)s:%(name)s:%(message)s', datefmt='%Y-%m-%d %H:%M:%S'
+                )
+            )    
+            self._logger.addHandler(self._log_file_handler)            
         self._logger.setLevel(log_level)
         self._logger.propagate = False
 
