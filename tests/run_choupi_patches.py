@@ -135,4 +135,8 @@ def run_choupi_patches_lprelax(
         )
         n_w = opt_._wd_normalized.size
         slip_.optimize(np.zeros((n_w,)))
-        utility.clear_loggers(dir_prefix)            
+        utility.clear_loggers(dir_prefix)  
+
+
+if __name__=="__main__":
+  run_choupi_patches()
