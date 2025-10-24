@@ -49,6 +49,7 @@ class RandomPatchSLIP:
         self._max_iter = max_iter
         self._dir_prefix = dir_prefix
         self._log_level = log_level
+        self._patch_select_metric = "dof"
         self._setup_logging(dir_prefix, log_level)
 
     def _setup_logging(self, log_dir_prefix, log_level):
@@ -148,10 +149,11 @@ class RandomPatchSLIP:
 
             c_vec      = gn_vec / self._alpha
             subsolvers = self.create_subsolvers(c_vec, wn_vec, Delta0, n)
-            assert len(subsolvers) >= 1
-        
+            NumPatches = len(subsolvers)
+            probabilities = np.zeros(NumPatches,)
+            assert NumPatches >= 1
             for i in range(NumPatches): ##### TO FIX (with where we want to compute probabilities ###
-              probabilities[i] = subsolvers[i].compute_patch_probability_metric()
+              probabilities[i] = subsolvers[i].compute_patch_probability_metric(self._patch_select_metric)
             Dn = np.random.choice(NumPatches, 1, p=(probabilities/np.sum(probabilities)))[0]
             
             for k in range(max_Delta_reductions):
@@ -163,8 +165,8 @@ class RandomPatchSLIP:
                 if Deltak != Delta0:
                     subsolvers[Dn].update_radius(Deltak)
                 
-                lo_npredscal, lo_d = subsolvers[Dn].solve(n, k, regn)
-
+                (lo_npredscal, lo_d) = subsolvers[Dn].solve(n, k, regn)
+                
                 lo_pred            = -lo_npredscal * self._alpha
                 lo_ftrial          = self._f(wn_vec + np.rint(lo_d))
                 lo_regtrial        = self._reg(wn_vec + np.rint(lo_d))
@@ -174,7 +176,7 @@ class RandomPatchSLIP:
 
                 pred_positive      = lo_pred > kappa
 
-                pred_positive = lo_pred[i] > 0.
+                pred_positive = lo_pred > 0.
                 code = 'D'        # D = Discard
                 if pred_positive and lo_ared >= self._sigma * lo_pred:
                     wn_vec  += np.rint(lo_d)
@@ -182,9 +184,8 @@ class RandomPatchSLIP:
                 elif not pred_positive:
                     kappa *= 0.5
                     code = 'R'    # R = Rejected
-                
                 self.log_iteration(
-                    n, lo_objtrial, lo_ared, lo_pred, Deltak, pid, 
+                    n, lo_objtrial, lo_ared, lo_pred, Deltak, Dn, 
                     code, fn, aregn, self._norm(np.rint(lo_d))
                 )                
             else:

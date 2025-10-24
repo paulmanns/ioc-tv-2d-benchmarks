@@ -320,7 +320,10 @@ class TRS:
         d = np.zeros_like(self._w_vec)
         d[self._dof_indices] = self._d.x       
         return obj, d
-    
+   
+    def compute_patch_probability_metric(self, select_crit):
+        if select_crit == "dof":
+          return len(self._dof_indices)
 #TODO: scaling
 #TODO: add cuts
 #TODO: add primal heuristic
