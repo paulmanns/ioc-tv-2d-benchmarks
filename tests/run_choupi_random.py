@@ -18,7 +18,7 @@ def save_wu(w_vec, fn, opt_):
 def run_choupi_random(cuts_=False, npx=4, npy=4, overlapx=0.125, overlapy=0.125):
     for use_tvh in [False, True]:
         np.random.seed(25092025)
-        dir_prefix = "choupi_%d_%d_patches_%d_%d" \
+        dir_prefix = "choupi_%d_%d_random_patches_%d_%d" \
             % (np.int32(use_tvh), cuts_, npx, npy)
         opt_ = opt.Opt(dir_prefix=dir_prefix, use_tvh=use_tvh)
         rpc = pd.RectanglePatchHandler(
@@ -91,7 +91,7 @@ def run_choupi_random_lprelax(
     ):
     for use_tvh in [False, True]:
         np.random.seed(25092025)
-        dir_prefix = "choupi_%d_%d_patches_%d_%d_lprelax" \
+        dir_prefix = "choupi_%d_%d_random_patches_%d_%d_lprelax" \
             % (np.int32(use_tvh), cuts_, npx, npy)
         opt_ = opt.Opt(dir_prefix=dir_prefix, use_tvh=use_tvh)
         rpc = pd.RectanglePatchHandler(

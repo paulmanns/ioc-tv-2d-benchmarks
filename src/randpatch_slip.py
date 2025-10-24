@@ -181,6 +181,7 @@ class RandomPatchSLIP:
                 if pred_positive and lo_ared >= self._sigma * lo_pred:
                     wn_vec  += np.rint(lo_d)
                     code     = 'S'    # S = Sufficient decrease
+                    break
                 elif not pred_positive:
                     kappa *= 0.5
                     code = 'R'    # R = Rejected
