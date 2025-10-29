@@ -220,7 +220,8 @@ class RandomPatchSLIP:
             Delta0 = np.max([Delta0, Delta_reset])
         
             if np.sum(stop_crit) == n_patches:
-                self._logger.info("!%4u   trust-region radius contracted on all patches." % n)
+                self._logger.info("!%4u   trust-region radius contracted on "
+                                  "all patches." % n)
                 break
 
             fn, gn_vec = self._fdf(wn_vec)
