@@ -1,3 +1,4 @@
+from functools import cached_property
 import logging
 import numpy as np
 from pathlib import Path
@@ -55,9 +56,9 @@ class RandomPatchSLIP:
     def _setup_logging(self, log_dir_prefix, log_level):
         path = Path.cwd() / log_dir_prefix
         path.mkdir(parents=True, exist_ok=True)
-        self._logger = logging.getLogger("patch_slip")
+        self._logger = logging.getLogger("randpatch_slip")
         self._log_file_handler = logging.FileHandler(
-            str(path / "patch_slip.log"), mode="a"
+            str(path / "randpatch_slip.log"), mode="a"
         )
         self._log_file_handler.setLevel(log_level)
         self._log_file_handler.setFormatter(
@@ -137,10 +138,6 @@ class RandomPatchSLIP:
         objn       = fn + aregn
 
         c_vec      = gn_vec / self._alpha
-        subsolvers = self.create_subsolvers(c_vec, wn_vec, Delta0, 0) ## easier way to get # patches? 
-        NumPatches = len(subsolvers)
-        probabilities = np.zeros(NumPatches,)
-        stopCrit      = np.zeros(NumPatches,)
         
         self.log_headlines(0)
         self.log_iteration(
@@ -150,18 +147,35 @@ class RandomPatchSLIP:
         LnablaF = np.inf
         kappa   = 1.e-4
         
+
+        n_patches = 0
+        stop_crit = np.zeros((n_patches,), dtype=bool)
         for n in range(self._max_iter):
             self.log_headlines(n)
 
             c_vec      = gn_vec / self._alpha
             subsolvers = self.create_subsolvers(c_vec, wn_vec, Delta0, n)
-            probabilities = np.zeros(NumPatches,)
-            assert NumPatches >= 1
-            for i in range(NumPatches): 
-              probabilities[i] = subsolvers[i].compute_patch_probability_metric(self._patch_select_metric)
-            Dn = np.random.choice(NumPatches, 1, p=(probabilities/np.sum(probabilities)))[0]
-            
+            n_patches_ = len(subsolvers)
 
+            if n_patches_ != n_patches:
+                stop_crit = np.zeros((n_patches_), dtype=bool)
+                n_patches = n_patches_
+
+            probabilities = np.zeros(n_patches,)
+            assert n_patches >= 1
+            for i in range(n_patches): 
+                probabilities[i] = \
+                    subsolvers[i].compute_patch_selection_score(
+                        self._patch_select_metric
+                    )
+            probabilities[stop_crit] = 0.
+            Dn = np.random.choice(
+                n_patches, 1,
+                p=(probabilities/np.sum(probabilities))
+            )[0]
+
+            self._logger.info("%d of %d" %(np.sum(probabilities > 0), n_patches))
+            
             for k in range(max_Delta_reductions):
                 Deltak = Delta0 * 2**-k
 
@@ -170,35 +184,33 @@ class RandomPatchSLIP:
                 
                 if Deltak != Delta0:
                     subsolvers[Dn].update_radius(Deltak)
-                elif k > 0: 
-                    stopCrit[Dn] = 1
-                else:
-                    stopCrit[Dn] = 0
                 
-                (lo_npredscal, lo_d) = subsolvers[Dn].solve(n, k, regn)
+                (npredscal, d) = subsolvers[Dn].solve(n, k, regn)
                 
-                lo_pred            = -lo_npredscal * self._alpha
-                lo_ftrial          = self._f(wn_vec + np.rint(lo_d))
-                lo_regtrial        = self._reg(wn_vec + np.rint(lo_d))
-                lo_aregtrial       = self._alpha * lo_regtrial
-                lo_objtrial        = lo_ftrial + lo_aregtrial
-                lo_ared            = objn - lo_objtrial
-
-                pred_positive      = lo_pred > kappa
+                pred            = -npredscal * self._alpha
+                ftrial          = self._f(wn_vec + np.rint(d))
+                regtrial        = self._reg(wn_vec + np.rint(d))
+                aregtrial       = self._alpha * regtrial
+                objtrial        = ftrial + aregtrial
+                ared            = objn - objtrial
+                pred_positive   = pred > kappa
 
                 code = 'D'        # D = Discard
-                if pred_positive and lo_ared >= self._sigma * lo_pred:
-                    wn_vec  += np.rint(lo_d)
-                    code     = 'S'    # S = Sufficient decrease
-                    break
+                if pred_positive and ared >= self._sigma * pred:
+                    wn_vec  += np.rint(d)
+                    code = 'S'    # S = Sufficient decrease
+                    stop_crit[:] = False
                 elif not pred_positive:
                     kappa *= 0.5
                     code = 'R'    # R = Rejected
                 self.log_iteration(
-                    n, lo_objtrial, lo_ared, lo_pred, Deltak, Dn, 
-                    code, fn, aregn, self._norm(np.rint(lo_d))
+                    n, objtrial, ared, pred, Deltak, Dn, 
+                    code, fn, aregn, self._norm(np.rint(d))
                 )                
+                if code == 'S':
+                    break
             else:
+                stop_crit[Dn] = 1
                 self._logger.info("!%4u   trust-region radius contracted." % n)
             if Deltak < self._Delta_min:
                 self._logger.warning("!%4u   trust-region contraction, " \
@@ -207,7 +219,8 @@ class RandomPatchSLIP:
             
             Delta0 = np.max([Delta0, Delta_reset])
         
-            if np.sum(stopCrit) == NumPatches:
+            if np.sum(stop_crit) == n_patches:
+                self._logger.info("!%4u   trust-region radius contracted on all patches." % n)
                 break
 
             fn, gn_vec = self._fdf(wn_vec)
