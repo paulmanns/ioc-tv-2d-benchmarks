@@ -320,7 +320,13 @@ class TRS:
         d = np.zeros_like(self._w_vec)
         d[self._dof_indices] = self._d.x       
         return obj, d
-    
+   
+    def compute_patch_selection_score(self, select_crit):
+        if select_crit == "dof":
+            return len(self._dof_indices)
+        elif select_crit == "uniform":
+            return 1
+        
 #TODO: scaling
 #TODO: add cuts
 #TODO: add primal heuristic

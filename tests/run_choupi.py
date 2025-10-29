@@ -34,4 +34,7 @@ def run_choupi(cuts_=False):
         n_w = opt_._wd_normalized.size
         slip_.optimize(np.zeros((n_w,)))
         utility.clear_loggers(dir_prefix)
-        
+       
+
+if __name__=="__main__":
+  run_choupi()
