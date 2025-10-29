@@ -128,14 +128,20 @@ class RandomPatchSLIP:
         
         while Delta_reset / 2 >= max_l1_difference:
             Delta_reset /= 2
-
+        
         max_Delta_reductions = np.rint(np.log2(Delta_reset / self._Delta_min)).astype(int) + 1
-
+        
         fn, gn_vec = self._fdf(wn_vec)
         regn       = self._reg(wn_vec)
         aregn      = self._alpha * regn
         objn       = fn + aregn
 
+        c_vec      = gn_vec / self._alpha
+        subsolvers = self.create_subsolvers(c_vec, wn_vec, Delta0, 0) ## easier way to get # patches? 
+        NumPatches = len(subsolvers)
+        probabilities = np.zeros(NumPatches,)
+        stopCrit      = np.zeros(NumPatches,)
+        
         self.log_headlines(0)
         self.log_iteration(
             0, objn, 0., 0., -1.,
@@ -149,21 +155,25 @@ class RandomPatchSLIP:
 
             c_vec      = gn_vec / self._alpha
             subsolvers = self.create_subsolvers(c_vec, wn_vec, Delta0, n)
-            NumPatches = len(subsolvers)
             probabilities = np.zeros(NumPatches,)
             assert NumPatches >= 1
-            for i in range(NumPatches): ##### TO FIX (with where we want to compute probabilities ###
+            for i in range(NumPatches): 
               probabilities[i] = subsolvers[i].compute_patch_probability_metric(self._patch_select_metric)
             Dn = np.random.choice(NumPatches, 1, p=(probabilities/np.sum(probabilities)))[0]
             
+
             for k in range(max_Delta_reductions):
                 Deltak = Delta0 * 2**-k
-                
+
                 if Deltak < self._Delta_min:
                     break
                 
                 if Deltak != Delta0:
                     subsolvers[Dn].update_radius(Deltak)
+                elif k > 0: 
+                    stopCrit[Dn] = 1
+                else:
+                    stopCrit[Dn] = 0
                 
                 (lo_npredscal, lo_d) = subsolvers[Dn].solve(n, k, regn)
                 
@@ -176,7 +186,6 @@ class RandomPatchSLIP:
 
                 pred_positive      = lo_pred > kappa
 
-                pred_positive = lo_pred > 0.
                 code = 'D'        # D = Discard
                 if pred_positive and lo_ared >= self._sigma * lo_pred:
                     wn_vec  += np.rint(lo_d)
@@ -197,6 +206,9 @@ class RandomPatchSLIP:
                                      "max_Delta_reductions." % n)            
             
             Delta0 = np.max([Delta0, Delta_reset])
+        
+            if np.sum(stopCrit) == NumPatches:
+                break
 
             fn, gn_vec = self._fdf(wn_vec)
             regn       = self._reg(wn_vec)
