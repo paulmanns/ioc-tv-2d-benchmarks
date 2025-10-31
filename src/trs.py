@@ -158,6 +158,7 @@ class TRS:
 
         if self._cuts:
             self._logger.info("_cuts==True but feature not implemented yet.")
+            pass
     
     def update_radius(self, Delta):
         self._Delta = Delta
@@ -212,7 +213,7 @@ class TRS:
         self.incb_early_termination_handler(model, where)
 
     def incb_fullyconnected_cuttingplanes(model, where):
-        #todo
+        self._logger.info("_cuts==True but feature not implemented yet.")
         pass
 
     def incb_tvh_lazyconstraints(self, model, where):
