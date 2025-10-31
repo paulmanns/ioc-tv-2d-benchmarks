@@ -173,8 +173,6 @@ class PatchSLIP:
         while Delta_reset / 2 >= max_l1_difference:
             Delta_reset /= 2
 
-        max_Delta_reductions = np.rint(np.log2(Delta_reset / self._Delta_min)).astype(int) + 1
-
         fn, gn_vec = self._fdf(wn_vec)
         regn  = self._reg(wn_vec)
         aregn = self._alpha * regn
@@ -197,6 +195,7 @@ class PatchSLIP:
             admissible_set = AdmissibleSet()
             working_set = WorkingSet(len(subsolvers))
             
+            max_Delta_reductions = np.rint(np.log2(Delta0 / self._Delta_min)).astype(int) + 1
             for k in range(max_Delta_reductions):
                 Deltak = Delta0 * 2**-k
                 if working_set.empty() or Deltak < self._Delta_min:

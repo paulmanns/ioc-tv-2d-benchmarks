@@ -129,9 +129,7 @@ class RandomPatchSLIP:
         
         while Delta_reset / 2 >= max_l1_difference:
             Delta_reset /= 2
-        
-        max_Delta_reductions = np.rint(np.log2(Delta_reset / self._Delta_min)).astype(int) + 1
-        
+               
         fn, gn_vec = self._fdf(wn_vec)
         regn       = self._reg(wn_vec)
         aregn      = self._alpha * regn
@@ -173,9 +171,8 @@ class RandomPatchSLIP:
                 n_patches, 1,
                 p=(probabilities/np.sum(probabilities))
             )[0]
-
-            self._logger.info("%d of %d" %(np.sum(probabilities > 0), n_patches))
             
+            max_Delta_reductions = np.rint(np.log2(Delta0 / self._Delta_min)).astype(int) + 1                    
             for k in range(max_Delta_reductions):
                 Deltak = Delta0 * 2**-k
 
@@ -200,6 +197,9 @@ class RandomPatchSLIP:
                     wn_vec  += np.rint(d)
                     code = 'S'    # S = Sufficient decrease
                     stop_crit[:] = False
+                    Delta0 = 2**-(k - 1) * Delta0                    
+                    if Delta0 / 2 >= max_l1_difference:
+                        Delta0 /= 2
                 elif not pred_positive:
                     kappa *= 0.5
                     code = 'R'    # R = Rejected
