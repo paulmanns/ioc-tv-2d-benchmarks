@@ -203,9 +203,19 @@ class TRS:
                     model.terminate()
 
     def tve_cb(self, model, where):
+        self.incb_fullyconnected_cuttingplanes(model, where)
         self.incb_early_termination_handler(model, where)
 
     def tvh_cb(self, model, where):
+        self.incb_fullyconnected_cuttingplanes(model, where)
+        self.incb_tvh_lazyconstraints(model, where)
+        self.incb_early_termination_handler(model, where)
+
+    def incb_fullyconnected_cuttingplanes(model, where):
+        #todo
+        pass
+
+    def incb_tvh_lazyconstraints(self, model, where):
         if where == grb.GRB.Callback.MIPSOL:
             d_vec = model.cbGetSolution(self._d)
             V_int_sca = model.cbGetSolution(self._V_int)
@@ -255,7 +265,6 @@ class TRS:
                 self._logger.info("tvh constraint violation %.5e"
                     % (V_trial_int_sca - V_int_sca))
             self.tvh_ctr += 1
-        self.incb_early_termination_handler(model, where)
 
     def set_zero(self):
         self._logger.info("Providing d = 0.")
