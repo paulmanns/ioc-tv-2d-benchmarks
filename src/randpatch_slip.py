@@ -129,7 +129,7 @@ class RandomPatchSLIP:
         
         while Delta_reset / 2 >= max_l1_difference:
             Delta_reset /= 2
-               
+        
         fn, gn_vec = self._fdf(wn_vec)
         regn       = self._reg(wn_vec)
         aregn      = self._alpha * regn
