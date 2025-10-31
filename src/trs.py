@@ -212,7 +212,7 @@ class TRS:
         self.incb_tvh_lazyconstraints(model, where)
         self.incb_early_termination_handler(model, where)
 
-    def incb_fullyconnected_cuttingplanes(model, where):
+    def incb_fullyconnected_cuttingplanes(self, model, where):
         self._logger.info("_cuts==True but feature not implemented yet.")
         pass
 
