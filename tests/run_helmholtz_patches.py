@@ -53,3 +53,7 @@ def run_helmholtz_patches(
         n_w = opt_.w_cell_volumes.size
         slip_.optimize(np.zeros((n_w,)))
         utility.clear_loggers(dir_prefix)
+
+
+if __name__=="__main__":
+    run_helmholtz_patches()
