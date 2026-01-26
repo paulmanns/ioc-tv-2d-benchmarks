@@ -86,11 +86,14 @@ class TRS:
             obj=self._c_vec[self._dof_indices].tolist(),
             vtype=grb.GRB.INTEGER
         )
-        
+        print("self._d.size = %6u" % self._d.size)
+
         # create trust-region constraint
         self._d_slack = self._ilp.addMVar(
             self._dof_indices.size, vtype=grb.GRB.CONTINUOUS
         )
+        print("self._d_slack.size = %6u" % self._d_slack.size)
+
         self._ilp.addConstr( self._d <= self._d_slack)
         self._ilp.addConstr(-self._d <= self._d_slack)
         self._ilp.addConstr(
@@ -109,6 +112,8 @@ class TRS:
             obj=np.zeros((n_tv_int_slack,)).tolist(),
             vtype=grb.GRB.CONTINUOUS
         )        
+        print("self._tv_int_slack.size = %6u" % self._tv_int_slack.size)
+
         self._ilp.addConstr(
             self._tve._ido_csr[:, self._dof_indices] \
                 @ (self._d + self._w_vec[self._dof_indices]) \
@@ -133,11 +138,14 @@ class TRS:
         )        
         if self._bnd:
             n_tv_bnd_slack = self._tve._bdo_csr.shape[0]
+
             self._tv_bnd_slack = self._ilp.addMVar(
                 n_tv_bnd_slack,
                 obj=np.zeros((n_tv_bnd_slack,)).tolist(),
                 vtype=grb.GRB.CONTINUOUS
             )        
+            print("self._tv_bnd_slack.size = %6u" % self._tv_bnd_slack.size)
+
             self._ilp.addConstr(
                 self._tve._bdo_csr[:, self._dof_indices] \
                     @ (self._d + self._w_vec[self._dof_indices])

@@ -19,7 +19,7 @@ def run_helmholtz_patches(
     for use_tvh in [False, True]:
         dir_prefix = "helmholtz_%d_%d_patches_%d_%d" \
             % (np.int32(use_tvh), cuts_, npx, npy)     
-        opt_ = opt.Opt(dir_prefix=dir_prefix, use_tvh=use_tvh)
+        opt_ = opt.Opt(dir_prefix=dir_prefix, use_tvh=use_tvh, nx_fine=128)
         rpc = pd.RectanglePatchHandler(
             opt_.w_space, 
             npx,
