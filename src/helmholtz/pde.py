@@ -54,7 +54,7 @@ class PDE:
         self._u0_dir = u0_dir
         self._create_mesh_and_spaces()
         self._create_fem_model()
-        self.solve = memoizer(self._solve )
+        self.solve = memoizer(self._solve)
 
     def _create_mesh_and_spaces(self):
         pt_bottom_left = np.array([self._xlim[0], self._ylim[0]])
@@ -78,12 +78,8 @@ class PDE:
         self._CG1i, self._CG1i2V_dofmap = self._V_CG1.sub(1).collapse()            
 
     def _create_fem_model(self):
-        # u = ufl.TrialFunction(self._CG1)
-        # v = ufl.TestFunction(self._CG1)
         w = ufl.TrialFunction(self._DG0)
         v_dg0 = ufl.TestFunction(self._DG0)
-        # self._MCGCG = utility.assemble_csr(fem.form(u*v*ufl.dx))
-        # self._MCGDG = utility.assemble_csr(fem.form(w*v*ufl.dx))
         self._MDGDG = utility.assemble_csr(fem.form(v_dg0*w*ufl.dx))
 
     def _create_u0(self):
