@@ -48,7 +48,7 @@ def main(args):
 
     #early termination - f
     elif args['type']=='f':
-        print('early term: to fill in'))
+        print('early term: to fill in')
 
     else:
         print("Option not recognized.\n")
@@ -61,7 +61,7 @@ if __name__ == '__main__':
                                     usage='python experiment_1.py [options]',
                                     )
     parser.add_argument('-t', '--type', default='a')
-    parser.add_argument('-e', '--example', default='exact')
+    parser.add_argument('-e', '--example', default='ad')
     parser.add_argument('-alg','--algorithm', default='slip')
     args = parser.parse_args()
     main(vars(args))
