@@ -12,7 +12,8 @@ def save_wu(w_vec, fn, opt_):
     opt_.save_u4w(w_vec, "u4" + fn)
 
 
-def run_ad(cuts_=False):
+def run_ad(cuts_=False,
+           use_heuristic_ini=False): #add heuristic init
     for use_tvh in [True]:
         np.random.seed(25092025)
         dir_prefix = "ad_%d_%d" % (np.int32(use_tvh), cuts_)
