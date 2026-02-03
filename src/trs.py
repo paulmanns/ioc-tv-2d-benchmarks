@@ -45,7 +45,7 @@ class TRS:
 
         # Constants for control flow of subproblem solver.
         self.TVH_VIOLATION_TOL = 1e-10
-        self.MIN_DELTA_FOR_EARLY_TERMINATION = 8 * vol_vec.min()        
+        self.SMALL_DELTA_THRESHOLD = 8 * vol_vec.min()        
         self.MIN_TIME = 10
         self.MAX_TIME_FOR_LARGE_DELTA = 1200
 
@@ -176,7 +176,7 @@ class TRS:
     def incb_early_termination_handler(self, model, where):
         if where == grb.GRB.Callback.MIP \
             and time.time() - self.start_time >= self.MIN_TIME:
-            if self._Delta > self.MIN_DELTA_FOR_EARLY_TERMINATION:
+            if self._Delta > self.SMALL_DELTA_THRESHOLD:
                 objbst = model.cbGet(grb.GRB.Callback.MIP_OBJBST)
                 objbnd = model.cbGet(grb.GRB.Callback.MIP_OBJBND)
                 pred_bst = -(objbst - self.reg_offset)

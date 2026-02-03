@@ -44,7 +44,6 @@ def run_choupi(
                 drsmooth=tvs_.drsmooth,
                 rdrsmooth=tvs_.rdrsmooth,
                 wlim=opt_._wlim,
-                reg_cmp=opt_.reg
             )
             w0_heuristic = hi.solve_smooth_relaxation(w0)
 

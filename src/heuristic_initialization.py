@@ -15,7 +15,6 @@ class HeuristicInitializer:
                  drsmooth,
                  rdrsmooth,
                  wlim,
-                 reg_cmp,
                  dir_prefix=".",
                  log_level=logging.INFO):
         self._f = f
@@ -26,7 +25,6 @@ class HeuristicInitializer:
         self._drsmooth = drsmooth
         self._rdrsmooth = rdrsmooth
         self._wlim = wlim
-        self._reg_cmp = reg_cmp
         self._setup_logging(dir_prefix, log_level)
 
     def _setup_logging(self, log_dir_prefix, log_level):
@@ -60,8 +58,7 @@ class HeuristicInitializer:
             x0=w0,
             fprime=None,
             bounds=[(np.min(self._wlim),np.max(self._wlim)) for i in range(n_w)],
-            maxiter=1000,
-            pgtol=1e-7
+            maxiter=1000
         )
         self._logger.info("End optimizing smooth relaxation.")
         self._logger.info("termination: %s" % info['task'])
