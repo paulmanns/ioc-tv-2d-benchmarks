@@ -48,7 +48,7 @@ def main(args):
 
     #early termination - f
     elif args['type']=='f':
-        print('early term: to fill in'))
+        print('early term: to fill in')
 
     else:
         print("Option not recognized.\n")
