@@ -49,10 +49,6 @@ class TRS:
         self.MIN_TIME = 10
         self.MAX_TIME_FOR_LARGE_DELTA = 1200
 
-        # self.MAX_TIME_FOR_LARGE_DELTA = 3600
-        # self.ACCEPTABLE_TIME_FOR_LARGE_DELTA = 300
-
-
         # Create subproblem Gurobi model.
         self.setup_ilp()
 
@@ -179,8 +175,8 @@ class TRS:
             if self._Delta > self.SMALL_DELTA_THRESHOLD:
                 objbst = model.cbGet(grb.GRB.Callback.MIP_OBJBST)
                 objbnd = model.cbGet(grb.GRB.Callback.MIP_OBJBND)
-                pred_bst = -(objbst - self.reg_offset)
-                pred_bnd = -(objbnd - self.reg_offset)   
+                pred_bst = -(objbst - self._reg_offset)
+                pred_bnd = -(objbnd - self._reg_offset)   
                 if pred_bst < 0:
                     self._logger.info("Delta large: %.4e >= 0.5 * %.4e ?" 
                                     % (pred_bst, pred_bnd))
@@ -190,38 +186,149 @@ class TRS:
                     >= self.MAX_TIME_FOR_LARGE_DELTA:
                     if pred_bst > 1e-7:
                         model.terminate()
-
-                # if time.time() - self.start_time \
-                #         >= self.MAX_TIME_FOR_LARGE_DELTA:
-                #     objbst = model.cbGet(grb.GRB.Callback.MIP_OBJBST)
-                #     pred_bst = -(objbst - self.reg_offset)
-                #     if pred_bst > 1e-7:
-                #         model.terminate()
-                # else:
-                #     objbst = model.cbGet(grb.GRB.Callback.MIP_OBJBST)
-                #     objbnd = model.cbGet(grb.GRB.Callback.MIP_OBJBND)
-                #     pred_bst = -(objbst - self.reg_offset)
-                #     pred_bnd = -(objbnd - self.reg_offset)   
-                #     if pred_bst < 0:
-                #         self._logger.info("Delta large: %.4e >= 0.5 * %.4e ?" 
-                #                       % (pred_bst, pred_bnd))
-                #     if pred_bst >= 0.5*pred_bnd and pred_bnd > 1e-7:
-                #         model.terminate()
-                #     elif time.time() - self.start_time \
-                #             >= self.ACCEPTABLE_TIME_FOR_LARGE_DELTA \
-                #         and np.abs(objbst - objbnd) / np.abs(objbst) <= 1. \
-                #             and pred_bnd > 1e-7 and pred_bst > 1e-7:
-                #             model.terminate()
             else:
                 objbst = model.cbGet(grb.GRB.Callback.MIP_OBJBST)
                 objbnd = model.cbGet(grb.GRB.Callback.MIP_OBJBND)     
-                pred_bst = -(objbst - self.reg_offset)
-                pred_bnd = -(objbnd - self.reg_offset)
+                pred_bst = -(objbst - self._reg_offset)
+                pred_bnd = -(objbnd - self._reg_offset)
                 if pred_bst < 0:                
                     self._logger.info("Delta small: %.4e >= 0.5 * %.4e ?" 
                                     % (pred_bst, pred_bnd))
                 if pred_bst >= 0.5*pred_bnd and pred_bnd > 1e-7:
                     model.terminate()
+
+    def incb_rounded_solution(self, model, where):
+        if self._compute_rounded_initialization \
+            and where == grb.GRB.Callback.MIPNODE \
+            and model.cbGet(grb.GRB.Callback.MIPNODE_STATUS) == grb.GRB.OPTIMAL:
+            
+            d_rel = model.cbGetNodeRel(self._d)
+            d_floor = np.floor(self._w_vec[self._dof_indices] + d_rel) \
+                - self._w_vec[self._dof_indices]
+            d_ceil = np.ceil(self._w_vec[self._dof_indices] + d_rel) \
+                - self._w_vec[self._dof_indices]
+            d_slack_floor = np.abs(d_floor)
+            d_slack_ceil = np.abs(d_ceil)
+            capacity_floor = self._vol_scal * \
+                self._vol_vec[self._dof_indices] @ d_slack_floor
+            capacity_ceil = self._vol_scal * \
+                self._vol_vec[self._dof_indices] @ d_slack_ceil
+
+            if capacity_floor <= self._Delta:
+                print("FLOOR")
+                wtrial_floor_vec = self._w_vec.copy()
+                wtrial_floor_vec[self._dof_indices] += d_floor
+                tv_int_slack_floor = np.abs(self._tve._ido_csr @ wtrial_floor_vec)
+                V_int_floor = np.sum(tv_int_slack_floor) / self._tve._c_tv_tvh
+                model.cbSetSolution(self._d, d_floor)
+                model.cbSetSolution(self._d_slack, d_slack_floor)
+                model.cbSetSolution(self._tv_int_slack, tv_int_slack_floor)
+                model.cbSetSolution(self._V_int, V_int_floor)
+                if self._bnd:
+                    tv_bnd_slack_floor = np.abs(self._tve._bdo_csr @ wtrial_floor_vec)
+                    V_bnd_floor = np.sum(tv_bnd_slack_floor)
+                    model.cbSetSolution(self._tv_bnd_slack, tv_bnd_slack_floor)
+                    model.cbSetSolution(self._V_bnd, V_bnd_floor)
+                model.cbUseSolution()
+
+            if capacity_ceil <= self._Delta:
+                print("CEIL")
+                wtrial_ceil_vec = self._w_vec.copy()
+                wtrial_ceil_vec[self._dof_indices] += d_ceil
+                tv_int_slack_ceil = np.abs(self._tve._ido_csr @ wtrial_ceil_vec)
+                V_int_ceil = np.sum(tv_int_slack_ceil) / self._tve._c_tv_tvh
+                model.cbSetSolution(self._d, d_ceil)
+                model.cbSetSolution(self._d_slack, d_slack_ceil)
+                model.cbSetSolution(self._tv_int_slack, tv_int_slack_ceil)
+                model.cbSetSolution(self._V_int, V_int_ceil)
+                if self._bnd:                
+                    tv_bnd_slack_ceil = np.abs(self._tve._bdo_csr @ wtrial_ceil_vec)
+                    V_bnd_ceil = np.sum(tv_bnd_slack_ceil)
+                    model.cbSetSolution(self._tv_bnd_slack, tv_bnd_slack_ceil)
+                    model.cbSetSolution(self._V_bnd, V_bnd_ceil)                    
+                model.cbUseSolution()
+
+            self._compute_rounded_initialization = False
+            print("HERE")
+
+
+
+        # create trust-region constraint
+        self._d_slack = self._ilp.addMVar(
+            self._dof_indices.size, vtype=grb.GRB.CONTINUOUS
+        )
+        self._ilp.addConstr( self._d <= self._d_slack)
+        self._ilp.addConstr(-self._d <= self._d_slack)
+        self._ilp.addConstr(
+            self._vol_scal * self._vol_vec[self._dof_indices] @ self._d_slack 
+            <= self._vol_scal * self._Delta
+        )
+
+        dof_invmask = np.full(self._w_vec.shape, True)
+        dof_invmask[self._dof_indices] = False
+
+        # TV contribution in the interior of the domain
+        self._V_int = self._ilp.addVar(obj=1., lb=0., vtype=grb.GRB.CONTINUOUS)
+        n_tv_int_slack = self._tve._ido_csr.shape[0]
+        self._tv_int_slack = self._ilp.addMVar(
+            n_tv_int_slack,
+            obj=np.zeros((n_tv_int_slack,)).tolist(),
+            vtype=grb.GRB.CONTINUOUS
+        )        
+
+        self._ilp.addConstr(
+            self._tve._ido_csr[:, self._dof_indices] \
+                @ (self._d + self._w_vec[self._dof_indices]) \
+            + self._tve._ido_csr[:, dof_invmask] \
+                @ self._w_vec[dof_invmask] \
+            <= self._tv_int_slack
+        )
+        self._ilp.addConstr(
+            -self._tve._ido_csr[:, self._dof_indices] \
+                @ (self._d + self._w_vec[self._dof_indices]) \
+            - self._tve._ido_csr[:, dof_invmask] \
+                @ self._w_vec[dof_invmask] \
+            <= self._tv_int_slack
+        )
+        self._ilp.addConstr(
+            grb.quicksum(self._tv_int_slack) <= self._tve._c_tv_tvh * self._V_int
+        )        
+
+        # TV contribution on the boundary of the domain for Dirichlet boundary
+        self._V_bnd = self._ilp.addVar(
+            obj=1., lb=0., vtype=grb.GRB.CONTINUOUS
+        )        
+        if self._bnd:
+            n_tv_bnd_slack = self._tve._bdo_csr.shape[0]
+
+            self._tv_bnd_slack = self._ilp.addMVar(
+                n_tv_bnd_slack,
+                obj=np.zeros((n_tv_bnd_slack,)).tolist(),
+                vtype=grb.GRB.CONTINUOUS
+            )        
+
+            self._ilp.addConstr(
+                self._tve._bdo_csr[:, self._dof_indices] \
+                    @ (self._d + self._w_vec[self._dof_indices])
+                + self._tve._bdo_csr[:, dof_invmask] \
+                    @ self._w_vec[dof_invmask] \
+                <= self._tv_bnd_slack
+            )
+            self._ilp.addConstr(
+                -self._tve._bdo_csr[:, self._dof_indices] \
+                    @ (self._d + self._w_vec[self._dof_indices])
+                - self._tve._bdo_csr[:, dof_invmask] \
+                    @ self._w_vec[dof_invmask] \
+                <= self._tv_bnd_slack
+            )
+            self._ilp.addConstr(
+                grb.quicksum(self._tv_bnd_slack) <= self._V_bnd
+            )
+
+
+
+
+
 
     def tve_cb(self, model, where):
         self.incb_fullyconnected_cuttingplanes(model, where)
@@ -280,12 +387,12 @@ class TRS:
                     model.cbSetSolution(self._V_bnd, V_bnd_sca)
                 model.cbUseSolution()
                 self._logger.info("tvh constraint added at  %d" 
-                                  % self.tvh_ctr)
+                                  % self._tvh_ctr)
                 self._logger.info("tvh constraint violated  %.5e <= %.5e" 
                     % (V_trial_int_sca, V_int_sca))
                 self._logger.info("tvh constraint violation %.5e"
                     % (V_trial_int_sca - V_int_sca))
-            self.tvh_ctr += 1
+            self._tvh_ctr += 1
 
     def set_zero(self):
         self._logger.info("Providing d = 0.")
@@ -323,8 +430,9 @@ class TRS:
         if self._cuts:
             self._logger.info("_cuts==True but feature not implemented yet.")
 
-        self.tvh_ctr = 0
-        self.reg_offset = reg_offset
+        self._tvh_ctr = 0
+        self._reg_offset = reg_offset
+        self._compute_rounded_initialization = True
 
         if self._tvh is not None:
             self.start_time = time.time()
@@ -346,7 +454,7 @@ class TRS:
                 "%04u,%02u:TVh    =  %.2e" % (n, k, 
                 self._tvh.eval_tvh(wtrial_vec, self._bnd)[0])
             )
-        obj = self._ilp.getObjective().getValue() - self.reg_offset
+        obj = self._ilp.getObjective().getValue() - self._reg_offset
         d = np.zeros_like(self._w_vec)
         d[self._dof_indices] = self._d.x       
         return obj, d
