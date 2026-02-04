@@ -58,10 +58,13 @@ class HeuristicInitializer:
             x0=w0,
             fprime=None,
             bounds=[(np.min(self._wlim),np.max(self._wlim)) for i in range(n_w)],
-            maxiter=1000,
+            maxiter=1000
         )
         self._logger.info("End optimizing smooth relaxation.")
         self._logger.info("termination: %s" % info['task'])
+        self._logger.info("final f: %.2e" % self._f(wf))
+        self._logger.info("final r: %.2e" % self._rsmooth(wf))
+        self._logger.info("final o: %.2e" % ff)
         self._logger.info("nit:         %04u" % info['nit'])
         self._logger.info("warnflag:    %u" % info['warnflag'])
         return wf

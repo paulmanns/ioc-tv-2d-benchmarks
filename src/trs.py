@@ -47,10 +47,13 @@ class TRS:
 
         # Constants for control flow of subproblem solver.
         self.TVH_VIOLATION_TOL = 1e-10
+        self.SMALL_DELTA_THRESHOLD = 8 * vol_vec.min()        
         self.MIN_TIME = 10
-        self.MIN_DELTA_FOR_EARLY_TERMINATION = 8 * vol_vec.min()
-        self.ACCEPTABLE_TIME_FOR_LARGE_DELTA = 300
-        self.MAX_TIME_FOR_LARGE_DELTA = 3600
+        self.MAX_TIME_FOR_LARGE_DELTA = 1200
+
+        # self.MAX_TIME_FOR_LARGE_DELTA = 3600
+        # self.ACCEPTABLE_TIME_FOR_LARGE_DELTA = 300
+
 
         # Create subproblem Gurobi model.
         self.setup_ilp()
@@ -218,28 +221,42 @@ class TRS:
     def incb_early_termination_handler(self, model, where):
         if where == grb.GRB.Callback.MIP \
             and time.time() - self.start_time >= self.MIN_TIME:
-            if self._Delta > self.MIN_DELTA_FOR_EARLY_TERMINATION:
-                if time.time() - self.start_time \
-                        >= self.MAX_TIME_FOR_LARGE_DELTA:
-                    objbst = model.cbGet(grb.GRB.Callback.MIP_OBJBST)
-                    pred_bst = -(objbst - self.reg_offset)
+            if self._Delta > self.SMALL_DELTA_THRESHOLD:
+                objbst = model.cbGet(grb.GRB.Callback.MIP_OBJBST)
+                objbnd = model.cbGet(grb.GRB.Callback.MIP_OBJBND)
+                pred_bst = -(objbst - self.reg_offset)
+                pred_bnd = -(objbnd - self.reg_offset)   
+                if pred_bst < 0:
+                    self._logger.info("Delta large: %.4e >= 0.5 * %.4e ?" 
+                                    % (pred_bst, pred_bnd))
+                if pred_bst >= 0.5*pred_bnd and pred_bnd > 1e-7:
+                    model.terminate()   
+                elif time.time() - self.start_time \
+                    >= self.MAX_TIME_FOR_LARGE_DELTA:
                     if pred_bst > 1e-7:
                         model.terminate()
-                else:
-                    objbst = model.cbGet(grb.GRB.Callback.MIP_OBJBST)
-                    objbnd = model.cbGet(grb.GRB.Callback.MIP_OBJBND)
-                    pred_bst = -(objbst - self.reg_offset)
-                    pred_bnd = -(objbnd - self.reg_offset)   
-                    if pred_bst < 0:
-                        self._logger.info("Delta large: %.4e >= 0.5 * %.4e ?" 
-                                      % (pred_bst, pred_bnd))
-                    if pred_bst >= 0.5*pred_bnd and pred_bnd > 1e-7:
-                        model.terminate()
-                    elif time.time() - self.start_time \
-                            >= self.ACCEPTABLE_TIME_FOR_LARGE_DELTA \
-                        and np.abs(objbst - objbnd) / np.abs(objbst) <= 1. \
-                            and pred_bnd > 1e-7 and pred_bst > 1e-7:
-                            model.terminate()
+
+                # if time.time() - self.start_time \
+                #         >= self.MAX_TIME_FOR_LARGE_DELTA:
+                #     objbst = model.cbGet(grb.GRB.Callback.MIP_OBJBST)
+                #     pred_bst = -(objbst - self.reg_offset)
+                #     if pred_bst > 1e-7:
+                #         model.terminate()
+                # else:
+                #     objbst = model.cbGet(grb.GRB.Callback.MIP_OBJBST)
+                #     objbnd = model.cbGet(grb.GRB.Callback.MIP_OBJBND)
+                #     pred_bst = -(objbst - self.reg_offset)
+                #     pred_bnd = -(objbnd - self.reg_offset)   
+                #     if pred_bst < 0:
+                #         self._logger.info("Delta large: %.4e >= 0.5 * %.4e ?" 
+                #                       % (pred_bst, pred_bnd))
+                #     if pred_bst >= 0.5*pred_bnd and pred_bnd > 1e-7:
+                #         model.terminate()
+                #     elif time.time() - self.start_time \
+                #             >= self.ACCEPTABLE_TIME_FOR_LARGE_DELTA \
+                #         and np.abs(objbst - objbnd) / np.abs(objbst) <= 1. \
+                #             and pred_bnd > 1e-7 and pred_bst > 1e-7:
+                #             model.terminate()
             else:
                 objbst = model.cbGet(grb.GRB.Callback.MIP_OBJBST)
                 objbnd = model.cbGet(grb.GRB.Callback.MIP_OBJBND)     
