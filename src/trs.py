@@ -532,12 +532,12 @@ class TRS:
 
         self.set_zero()
 
-        #self._ilp.setParam('OutputFlag', 0)
-        #self._ilp.setParam('LogToConsole', 0)
-        #self._ilp.setParam('OutputFlag', 1)
-        #self._ilp.setParam('LogToConsole', 0)
+        self._ilp.setParam('OutputFlag', 0)
+        self._ilp.setParam('LogToConsole', 0)
+        self._ilp.setParam('OutputFlag', 1)
+        self._ilp.setParam('LogToConsole', 0)
         self._ilp.setParam('MIPGap', 1e-4)
-        #self._ilp.setParam('LogFile', str(path / str("%04u_%02u.log" % (n, k))))
+        self._ilp.setParam('LogFile', str(path / str("%04u_%02u.log" % (n, k))))
         self._ilp.setParam('PreCrush', 1)
         
         if self._cuts:
