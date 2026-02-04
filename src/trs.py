@@ -3,6 +3,8 @@ import numpy as np
 import gurobipy as grb
 import time
 from pathlib import Path
+import calc_weights
+import math
 
 # Solver for trust-region subproblem.
 class TRS:
@@ -159,12 +161,55 @@ class TRS:
                 grb.quicksum(self._tv_bnd_slack) <= self._V_bnd
             )
 
-        if self._cuts:
-            self._logger.info("_cuts==True but feature not implemented yet.")
-            pass
+        self._ilp._scaledelta = self._vol_scal
+        if self._cuts or 1>0:
+            mylist= [[round(10000000*self._tve._dof2ctr[self._dof_indices[i]][0]), round(10000000*self._tve._dof2ctr[self._dof_indices[i]][1]), i] for i in range(len(self._dof_indices))]  #not ideal change?
+            myw = [self._w_vec[self._dof_indices[i]] for i in range(self._dof_indices.size)]
+            mylist.sort(key=lambda i: (i[0], i[1]))
+            n=0
+            while (mylist[0][0] == mylist[n][0]):
+                n+=1
+            m = round(self._dof_indices.size/n)
+            sqrtoog={}
+            ogtosqr={}
+            for i in range(len(mylist)):
+                sqrtoog[i]=mylist[i][2]
+                ogtosqr[mylist[i][2]] = i
+        
+            myzetadic={}
+            zetafactor={}
+            count =0
+            for i in range(self._tve._ido_csr[:, self._dof_indices].shape[0]):
+                row = self._tve._ido_csr[:, self._dof_indices].getrow(i)
+                if (len(row.indices) ==2):
+                    entry1= row.indices[0]
+                    entry2 = row.indices[1]
+                    val1 = ogtosqr[entry1]
+                    val2 = ogtosqr[entry2]
+                    count+=1
+                    if val1< val2:
+                        myzetadic[(val1,val2)] = self._tv_int_slack[i]
+                        zetafactor[(val1,val2)] = abs(row.data[0])
+                    else:
+                        myzetadic[(val2,val1)] = self._tv_int_slack[i]
+                        zetafactor[(val2,val1)] = abs(row.data[0])
+
+            self._ilp._d = [self._d[ogtosqr[i]].item()  for i in range(n*m)]
+            self._ilp._dslack = [self._d_slack[ogtosqr[i]].item()  for i in range(n*m)]
+            self._ilp._w = [myw[ogtosqr[i]] for i in range(len(myw))]
+            self._ilp._myzetadic = myzetadic
+            self._ilp._zetafactor = zetafactor
+            self._ilp._Delta = self._Delta *self._vol_scal
+            self._ilp._wmin = self._wmin
+            self._ilp._wmax = self._wmax
+            self._ilp._n = n
+            self._ilp._m = m
+            self._ilp._mycounterfull =0
+            self._ilp._mycounterbox =0
     
     def update_radius(self, Delta):
         self._Delta = Delta
+        self._ilp._Delta = Delta * self._ilp._scaledelta
         self._ilp.addConstr(
             self._vol_scal * self._vol_vec[self._dof_indices] @ self._d_slack 
             <= self._vol_scal * self._Delta
@@ -208,16 +253,191 @@ class TRS:
 
     def tve_cb(self, model, where):
         self.incb_fullyconnected_cuttingplanes(model, where)
+        self.incb_boxcuttingplanes(model, where)
+
+        
         self.incb_early_termination_handler(model, where)
 
     def tvh_cb(self, model, where):
         self.incb_fullyconnected_cuttingplanes(model, where)
+        self.incb_boxcuttingplanes(model, where)
+
         self.incb_tvh_lazyconstraints(model, where)
         self.incb_early_termination_handler(model, where)
 
     def incb_fullyconnected_cuttingplanes(self, model, where):
-        self._logger.info("_cuts==True but feature not implemented yet.")
-        pass
+        if where == grb.GRB.Callback.MIPNODE and model.cbGet(grb.GRB.Callback.MIPNODE_STATUS)==grb.GRB.OPTIMAL and model._mycounterfull<10:
+            n=model._n
+            m=model._m
+            w= model._w
+            zetafactor= model._zetafactor
+            d=model._d
+            wmin= round(model._wmin)
+            wmax=round(model._wmax)
+            Delta= round(model._Delta)
+            myzetadic=model._myzetadic
+            
+            
+            
+            #get LP relaxation sol
+            myd = [model.cbGetNodeRel(d[i]) for i in range(n*m)]
+
+            nodes = [] #nodes in frac component
+            remcap = Delta 
+            usescap = [] #nodes outside of frac component using capacity to the fullest (if not to bound then capacity is assumed to be used inside frac component)
+            wjnodes = [[] for i in range(wmax-wmin+1)] #nodes with value j in frac comp
+
+
+            for i in range(n*m):
+                conti =True
+                for j in range(wmin,wmax+1):
+                    if abs(w[i]+myd[i]-j)<0.0000001:
+                        conti = False
+                        maxdist = max(w[i], wmax -w[i])
+                        if round(abs(myd[i]) -maxdist) == 0: 
+                            usescap.append(i)
+                            remcap-= abs(myd[i])
+                if conti: # if fractional append them to nodes and the wjnodes list
+                    for j in range(wmin,wmax+1):
+                        if w[i]>=j-0.000001 and w[i]<=j+0.000001:
+                            nodes.append(i)
+                            wjnodes[j].append(i)
+
+            #determine which previous entry we choose, only work on the largest connected component of this value         
+            longest=0        
+            biggestlist=[]   
+            for i in range(wmin,wmax+1):
+                if len(wjnodes[i]) > longest:
+                    longest = len(wjnodes[i])
+                    biggestlist = wjnodes[i]   
+            
+            #it could be the case that the capacity is larger than the whole fractional component, but we might have capacity consumption of more than 1 now, to use a linear underestimation we offset it in such a way, that setting all nodes to the same integer value which still adheres to the capacity constraint has a value of 0 for the cut
+            capoffset = 0
+            actualcap =remcap
+
+            while len(biggestlist) < actualcap and len(biggestlist)>0:
+                actualcap-= len(biggestlist)
+                capoffset+=len(biggestlist)
+
+            
+
+            # we only want to add a cut if the capacity is not to small or large compared to the component
+
+            if 0.1*len(biggestlist)< actualcap and actualcap<0.9*len(biggestlist):
+                addcost = calc_weights.calc_weights(len(biggestlist),biggestlist,n,n*m,actualcap,Delta)
+                newset = set()
+                for key in addcost.keys():
+                    if key[0]>-1:
+                        newset.add(key[0])
+                        newset.add(key[1])
+                a1 = max(0,actualcap * (len(newset)-actualcap))
+                ell = min(len(newset),Delta)
+                factor = a1/actualcap
+                if ell-actualcap>0:
+                    a2 = max(0, ell *(len(newset)-ell))
+                    factor2 = (a1-a2)/(ell-actualcap) + factor
+                else:
+                    factor2=0
+                # lhs: first term is the amount of jumps created if a given amount of capacity is spent, second term is the offset to tackle changes larger than a given integer (e.g change is 2.5 everywhere, then then capoffset is the size of the component (only parts with w[i]==takenval) times the integer 2)
+                # rhs: first term are the jumps (factor before is due to the definition of the zeta and the weights from the shortest paths (weights double thats why 0.5 factor)), second and third term are the big M terms which ensure that no integer point is cut off if less capacity is spend on nodes in usescap
+                model.cbLazy(grb.quicksum(factor * model._dslack[i] for i in newset) - factor * capoffset <= grb.quicksum(0.5* addcost[key] *(1.0/zetafactor[key])* myzetadic[key] for key in addcost.keys() if key[0]>-1) - grb.quicksum(factor2 * model._dslack[i] for i in usescap )  + factor2*(Delta-remcap))
+                model._mycounterfull+=1
+        
+    def incb_boxcuttingplanes(self, model, where):
+        if where == grb.GRB.Callback.MIPNODE and model.cbGet(grb.GRB.Callback.MIPNODE_STATUS)==grb.GRB.OPTIMAL and model._mycounterbox<10:
+            n=model._n
+            m=model._m
+            w= model._w
+            zetafactor= model._zetafactor
+            d=model._d
+            wmin= round(model._wmin)
+            wmax=round(model._wmax)
+
+            Delta= round(model._Delta)
+            myzetadic=model._myzetadic
+            
+            myd = [model.cbGetNodeRel(d[i]) for i in range(n*m)]
+            nodes = []
+
+            remcap = Delta 
+            usescap = []
+            wjnodes = [[] for i in range(wmax-wmin+1)]
+            for i in range(n*m):
+                conti =True
+                for j in range(wmin,wmax+1):
+                    if abs(w[i]+myd[i]-j)<0.0000001:
+                        conti = False
+                        maxdist = max(w[i], wmax -w[i])
+                if conti:
+                    for j in range(wmin,wmax+1):
+                        if w[i]>=j-0.000001 and w[i]<=j+0.000001:
+                            nodes.append(i)
+                            wjnodes[j].append(i)
+            left=n
+            right=0
+            bot=m
+            top=0
+            for i in nodes:
+                left = min(left, i %n)
+                right = max(right, i%n)
+                top= max(top, math.floor(i/n))
+                bot = min(bot, math.floor(i/n))
+
+            #idea: Nodes with a different previous value always take the ideal value to minimize the number of jumps
+            gridnodes=[]
+            top=top+1
+            right=right+1
+            counterlist = [0 for i in range(wmax-wmin+1)]
+            for i in range(bot,top):
+                for j in range(left,right):
+                    gridnodes.append(i*n+j)
+                    for k in range(wmin,wmax+1):
+                        if w[i*n+j] == k:
+                            counterlist[k-wmin] +=1
+
+            if len(nodes)>0.25*len(gridnodes) and len(nodes)>1: # if fractional component is too small compared to grid, do not add cut
+                complementcount=len(gridnodes)
+                for k in range(wmin,wmax+1):
+                    if complementcount> len(gridnodes)-counterlist[k-wmin]:
+                        complementcount = len(gridnodes)-counterlist[k-wmin]
+                        takenval = k
+
+                #remove capacity spend outside fractional component from remcap if x[i] has minimal or maximal control value
+                for i in range(n*m):
+                    if i not in gridnodes:
+                        maxdist = max(w[i]-wmin, wmax -w[i])
+                        if round(abs(myd[i]) -maxdist) == 0:
+                            usescap.append(i)
+                            remcap-= round(abs(myd[i]))
+                
+                capoffset=0
+                actualcap=remcap
+                while actualcap > len(gridnodes) - complementcount:
+                    actualcap = actualcap - (len(gridnodes) -complementcount)
+                    capoffset+= len(gridnodes) - complementcount
+                
+
+                mykeys=[]
+                for i in range(bot,top):
+                    for j in range(left,right-1):
+                        mykeys.append( (j+n*i, j+n*i+1) )
+                for i in range(bot,top-1):
+                    for j in range(left,right):
+                        mykeys.append( (j+n*i, j+n*i+n))
+                
+                
+        
+                lowerdel = math.floor(math.sqrt(actualcap))*math.floor(math.sqrt(actualcap))
+        
+                
+                factor = min(top-bot,right-left, (math.ceil(math.sqrt(lowerdel)) + round(math.sqrt(lowerdel))), 2*(math.sqrt(max(0, (top-bot) * (right-left) - lowerdel-complementcount))))/lowerdel
+                for i in range(lowerdel+1,actualcap+1):
+                    factor = min(factor, min(top-bot,right-left, (math.ceil(math.sqrt(i)) + round(math.sqrt(i))), 2*(math.sqrt(max(0, (top-bot) * (right-left) - i-complementcount))))/i)
+
+                # lhs: first term is the amount of jumps created if a given amount of capacity is spent, second term is the offset to tackle changes larger than a given integer (e.g change is 2.5 everywhere, then then capoffset is the size of the component (only parts with w[i]==takenval) times the integer 2)
+                # rhs: first term are the jumps (factor before is due to the definition of the zeta), second and third term are the big M terms which ensure that no integer point is cut off if less capacity is spend on nodes in usescap
+                model.cbLazy(grb.quicksum(factor * model._dslack[i] for i in gridnodes if w[i] ==takenval) - factor* capoffset <= grb.quicksum((1.0/zetafactor[key])* myzetadic[key] for key in mykeys) + (factor+2)* (Delta-remcap) - (factor+2)*  grb.quicksum( model._dslack[i] for i in usescap ))
+                model._mycounterbox+=1
 
     def incb_tvh_lazyconstraints(self, model, where):
         if where == grb.GRB.Callback.MIPSOL:
@@ -295,12 +515,12 @@ class TRS:
 
         self.set_zero()
 
-        self._ilp.setParam('OutputFlag', 0)
-        self._ilp.setParam('LogToConsole', 0)
-        self._ilp.setParam('OutputFlag', 1)
-        self._ilp.setParam('LogToConsole', 0)
+        #self._ilp.setParam('OutputFlag', 0)
+        #self._ilp.setParam('LogToConsole', 0)
+        #self._ilp.setParam('OutputFlag', 1)
+        #self._ilp.setParam('LogToConsole', 0)
         self._ilp.setParam('MIPGap', 1e-4)
-        self._ilp.setParam('LogFile', str(path / str("%04u_%02u.log" % (n, k))))
+        #self._ilp.setParam('LogFile', str(path / str("%04u_%02u.log" % (n, k))))
         self._ilp.setParam('PreCrush', 1)
         
         if self._cuts:
@@ -310,11 +530,16 @@ class TRS:
         self.reg_offset = reg_offset
 
         if self._tvh is not None:
+            print("a")
             self.start_time = time.time()
             self._ilp.Params.LazyConstraints = 1
             self._ilp.optimize(self.tvh_cb)
             self.end_time = time.time()
         else:
+            print("b")
+            self._ilp.Params.LazyConstraints = 1 # delete!!!!
+            
+            
             self.start_time = time.time()            
             self._ilp.optimize(self.tve_cb)
             self.end_time = time.time()   
