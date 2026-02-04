@@ -3,7 +3,7 @@ import numpy as np
 import gurobipy as grb
 import time
 from pathlib import Path
-import calc_weights
+#import calc_weights
 import math
 
 # Solver for trust-region subproblem.
@@ -165,7 +165,8 @@ class TRS:
             )
 
         self._ilp._scaledelta = self._vol_scal
-        if self._cuts or 1>0:
+        self._ilp._activecuts = self._cuts
+        if self._cuts:
             mylist= [[round(10000000*self._tve._dof2ctr[self._dof_indices[i]][0]), round(10000000*self._tve._dof2ctr[self._dof_indices[i]][1]), i] for i in range(len(self._dof_indices))]  #not ideal change?
             myw = [self._w_vec[self._dof_indices[i]] for i in range(self._dof_indices.size)]
             mylist.sort(key=lambda i: (i[0], i[1]))
@@ -269,15 +270,18 @@ class TRS:
                     model.terminate()
 
     def tve_cb(self, model, where):
-        self.incb_fullyconnected_cuttingplanes(model, where)
-        self.incb_boxcuttingplanes(model, where)
+        if model._activecuts:
+            self.incb_fullyconnected_cuttingplanes(model, where)
+            self.incb_boxcuttingplanes(model, where)
+ 
 
         
         self.incb_early_termination_handler(model, where)
 
     def tvh_cb(self, model, where):
-        self.incb_fullyconnected_cuttingplanes(model, where)
-        self.incb_boxcuttingplanes(model, where)
+        if model._activecuts:
+            self.incb_fullyconnected_cuttingplanes(model, where)
+            self.incb_boxcuttingplanes(model, where)
 
         self.incb_tvh_lazyconstraints(model, where)
         self.incb_early_termination_handler(model, where)
@@ -540,21 +544,20 @@ class TRS:
         self._ilp.setParam('LogFile', str(path / str("%04u_%02u.log" % (n, k))))
         self._ilp.setParam('PreCrush', 1)
         
+        
         if self._cuts:
-            self._logger.info("_cuts==True but feature not implemented yet.")
+            self._ilp.Params.LazyConstraints = 1
 
         self.tvh_ctr = 0
         self.reg_offset = reg_offset
 
         if self._tvh is not None:
-            print("a")
             self.start_time = time.time()
             self._ilp.Params.LazyConstraints = 1
             self._ilp.optimize(self.tvh_cb)
             self.end_time = time.time()
         else:
-            print("b")
-            self._ilp.Params.LazyConstraints = 1 # delete!!!!
+
             
             
             self.start_time = time.time()            
