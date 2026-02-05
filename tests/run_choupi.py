@@ -59,7 +59,7 @@ def run_choupi(
             opt_.w_cell_volumes.min(),
             opt_.w_max_l1_difference,
             dir_prefix=dir_prefix,
-            max_iter=100
+            max_iter=1000
         )
 
         if w0_heuristic is not None:
