@@ -587,9 +587,6 @@ class TRS:
             self._ilp.optimize(self.tvh_cb)
             self.end_time = time.time()
         else:
-
-            
-            
             self.start_time = time.time()            
             self._ilp.optimize(self.tve_cb)
             self.end_time = time.time()   
