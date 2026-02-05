@@ -58,7 +58,8 @@ def run_choupi(
             opt_.alpha_normalized,
             opt_.w_cell_volumes.min(),
             opt_.w_max_l1_difference,
-            dir_prefix=dir_prefix
+            dir_prefix=dir_prefix,
+            max_iter=50
         )
 
         if w0_heuristic is not None:
@@ -71,6 +72,7 @@ def run_choupi(
                 )
         slip_.optimize(w0)
         utility.clear_loggers(dir_prefix)
+        exit(1)
        
 
 if __name__=="__main__":

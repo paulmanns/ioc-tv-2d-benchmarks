@@ -58,7 +58,8 @@ class HeuristicInitializer:
             x0=w0,
             fprime=None,
             bounds=[(np.min(self._wlim),np.max(self._wlim)) for i in range(n_w)],
-            maxiter=1000
+            maxiter=1000,
+            pgtol=1e-7
         )
         self._logger.info("End optimizing smooth relaxation.")
         self._logger.info("termination: %s" % info['task'])

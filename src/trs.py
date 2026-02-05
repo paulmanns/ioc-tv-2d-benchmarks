@@ -37,7 +37,8 @@ class TRS:
         self._dir_prefix = dir_prefix
         self._dof_indices = np.arange(w_vec.size, dtype=np.intp) \
             if dof_indices is None else dof_indices
-        
+        self._compute_rounded_initialization = True
+
         assert ((wmin <= w_vec) & (w_vec <= wmax)).all()
 
         # Setup logging.
@@ -203,6 +204,8 @@ class TRS:
             and model.cbGet(grb.GRB.Callback.MIPNODE_STATUS) == grb.GRB.OPTIMAL:
             
             d_rel = model.cbGetNodeRel(self._d)
+            int_mask = np.abs(d_rel - np.rint(d_rel)) < 1e-3
+            d_rel[int_mask] = np.rint(d_rel[int_mask])
             d_floor = np.floor(self._w_vec[self._dof_indices] + d_rel) \
                 - self._w_vec[self._dof_indices]
             d_ceil = np.ceil(self._w_vec[self._dof_indices] + d_rel) \
@@ -214,8 +217,7 @@ class TRS:
             capacity_ceil = self._vol_scal * \
                 self._vol_vec[self._dof_indices] @ d_slack_ceil
 
-            if capacity_floor <= self._Delta:
-                print("FLOOR")
+            if capacity_floor <= self._vol_scal * self._Delta:
                 wtrial_floor_vec = self._w_vec.copy()
                 wtrial_floor_vec[self._dof_indices] += d_floor
                 tv_int_slack_floor = np.abs(self._tve._ido_csr @ wtrial_floor_vec)
@@ -231,8 +233,7 @@ class TRS:
                     model.cbSetSolution(self._V_bnd, V_bnd_floor)
                 model.cbUseSolution()
 
-            if capacity_ceil <= self._Delta:
-                print("CEIL")
+            if capacity_ceil <= self._vol_scal * self._Delta:
                 wtrial_ceil_vec = self._w_vec.copy()
                 wtrial_ceil_vec[self._dof_indices] += d_ceil
                 tv_int_slack_ceil = np.abs(self._tve._ido_csr @ wtrial_ceil_vec)
@@ -247,94 +248,18 @@ class TRS:
                     model.cbSetSolution(self._tv_bnd_slack, tv_bnd_slack_ceil)
                     model.cbSetSolution(self._V_bnd, V_bnd_ceil)                    
                 model.cbUseSolution()
-
             self._compute_rounded_initialization = False
-            print("HERE")
-
-
-
-        # create trust-region constraint
-        self._d_slack = self._ilp.addMVar(
-            self._dof_indices.size, vtype=grb.GRB.CONTINUOUS
-        )
-        self._ilp.addConstr( self._d <= self._d_slack)
-        self._ilp.addConstr(-self._d <= self._d_slack)
-        self._ilp.addConstr(
-            self._vol_scal * self._vol_vec[self._dof_indices] @ self._d_slack 
-            <= self._vol_scal * self._Delta
-        )
-
-        dof_invmask = np.full(self._w_vec.shape, True)
-        dof_invmask[self._dof_indices] = False
-
-        # TV contribution in the interior of the domain
-        self._V_int = self._ilp.addVar(obj=1., lb=0., vtype=grb.GRB.CONTINUOUS)
-        n_tv_int_slack = self._tve._ido_csr.shape[0]
-        self._tv_int_slack = self._ilp.addMVar(
-            n_tv_int_slack,
-            obj=np.zeros((n_tv_int_slack,)).tolist(),
-            vtype=grb.GRB.CONTINUOUS
-        )        
-
-        self._ilp.addConstr(
-            self._tve._ido_csr[:, self._dof_indices] \
-                @ (self._d + self._w_vec[self._dof_indices]) \
-            + self._tve._ido_csr[:, dof_invmask] \
-                @ self._w_vec[dof_invmask] \
-            <= self._tv_int_slack
-        )
-        self._ilp.addConstr(
-            -self._tve._ido_csr[:, self._dof_indices] \
-                @ (self._d + self._w_vec[self._dof_indices]) \
-            - self._tve._ido_csr[:, dof_invmask] \
-                @ self._w_vec[dof_invmask] \
-            <= self._tv_int_slack
-        )
-        self._ilp.addConstr(
-            grb.quicksum(self._tv_int_slack) <= self._tve._c_tv_tvh * self._V_int
-        )        
-
-        # TV contribution on the boundary of the domain for Dirichlet boundary
-        self._V_bnd = self._ilp.addVar(
-            obj=1., lb=0., vtype=grb.GRB.CONTINUOUS
-        )        
-        if self._bnd:
-            n_tv_bnd_slack = self._tve._bdo_csr.shape[0]
-
-            self._tv_bnd_slack = self._ilp.addMVar(
-                n_tv_bnd_slack,
-                obj=np.zeros((n_tv_bnd_slack,)).tolist(),
-                vtype=grb.GRB.CONTINUOUS
-            )        
-
-            self._ilp.addConstr(
-                self._tve._bdo_csr[:, self._dof_indices] \
-                    @ (self._d + self._w_vec[self._dof_indices])
-                + self._tve._bdo_csr[:, dof_invmask] \
-                    @ self._w_vec[dof_invmask] \
-                <= self._tv_bnd_slack
-            )
-            self._ilp.addConstr(
-                -self._tve._bdo_csr[:, self._dof_indices] \
-                    @ (self._d + self._w_vec[self._dof_indices])
-                - self._tve._bdo_csr[:, dof_invmask] \
-                    @ self._w_vec[dof_invmask] \
-                <= self._tv_bnd_slack
-            )
-            self._ilp.addConstr(
-                grb.quicksum(self._tv_bnd_slack) <= self._V_bnd
-            )
-
-
-
-
-
+            print("HERE",
+                  capacity_ceil <= self._vol_scal * self._Delta,
+                  capacity_floor <= self._vol_scal * self._Delta)
 
     def tve_cb(self, model, where):
+        # self.incb_rounded_solution(model, where)
         self.incb_fullyconnected_cuttingplanes(model, where)
         self.incb_early_termination_handler(model, where)
 
     def tvh_cb(self, model, where):
+        # self.incb_rounded_solution(model, where)
         self.incb_fullyconnected_cuttingplanes(model, where)
         self.incb_tvh_lazyconstraints(model, where)
         self.incb_early_termination_handler(model, where)
@@ -432,7 +357,6 @@ class TRS:
 
         self._tvh_ctr = 0
         self._reg_offset = reg_offset
-        self._compute_rounded_initialization = True
 
         if self._tvh is not None:
             self.start_time = time.time()
