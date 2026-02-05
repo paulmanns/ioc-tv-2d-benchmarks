@@ -9,6 +9,8 @@ import src.tvs as tvs
 import src.heuristic_initialization as heuristic_ini
 
 def save_wu(w_vec, fn, opt_):
+    import numpy as np
+    np.save(fn + ".npy", w_vec)
     opt_.save_w(w_vec, fn)
     opt_.save_u4w(w_vec, "u4" + fn)
 
