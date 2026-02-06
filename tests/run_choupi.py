@@ -8,7 +8,13 @@ import src.slip as slip
 import src.tvs as tvs
 import src.heuristic_initialization as heuristic_ini
 
-def save_wu(w_vec, fn, opt_):
+from pathlib import Path
+
+
+def save_wu(w_vec, fn, opt_, dir_prefix):
+    path = Path.cwd() / dir_prefix
+    path.mkdir(parents=True, exist_ok=True)    
+    np.save(path / (fn + ".npy"), w_vec)
     opt_.save_w(w_vec, fn)
     opt_.save_u4w(w_vec, "u4" + fn)
 
@@ -53,7 +59,7 @@ def run_choupi(
             opt_.df,
             opt_.fdf,
             opt_.reg,
-            partial(save_wu, opt_=opt_),
+            partial(save_wu, opt_=opt_, dir_prefix=dir_prefix),
             opt_.L1_norm,           
             opt_.alpha_normalized,
             opt_.w_cell_volumes.min(),
