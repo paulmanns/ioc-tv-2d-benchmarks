@@ -9,10 +9,12 @@ import src.utility as utility
 import src.patch_slip as slip
 import src.patch_dofs as pd
 
+from pathlib import Path
 
 def save_wu(w_vec, fn, opt_):
     opt_.save_w(w_vec, fn)
     opt_.save_u4w(w_vec, "u4" + fn)
+    
 
 
 def run_choupi_patches(cuts_=False, npx=4, npy=4, overlapx=0.125, overlapy=0.125, use_heuristic_ini=False): #implement heuristic
@@ -46,7 +48,7 @@ def run_choupi_patches(cuts_=False, npx=4, npy=4, overlapx=0.125, overlapy=0.125
             opt_.df,
             opt_.fdf,
             opt_.reg,
-            partial(save_wu, opt_=opt_),
+            partial(save_wu, opt_=opt_ ),
             opt_.L1_norm,           
             opt_.alpha_normalized,
             opt_.w_cell_volumes.min(),
