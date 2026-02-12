@@ -166,10 +166,12 @@ class TRS:
         
         #if self._cuts or self._branch
         if self._cuts:
-
+            #print(self._tve._dof2ctr[self._dof_indices[0]])
             mylist= [[round(10000000*self._tve._dof2ctr[self._dof_indices[i]][0]), round(10000000*self._tve._dof2ctr[self._dof_indices[i]][1]), i] for i in range(len(self._dof_indices))]  #not ideal change?
             myw = [self._w_vec[self._dof_indices[i]] for i in range(self._dof_indices.size)]
             mylist.sort(key=lambda i: (i[0], i[1]))
+            #print(mylist)
+            #exit(1)
             n=0
             while (mylist[0][0] == mylist[n][0]):
                 n+=1
@@ -204,10 +206,10 @@ class TRS:
                             myzetadic[(val2,val1)] = self._tv_int_slack[i]
                             zetafactor[(val2,val1)] = abs(csrmatrix.data[coord-2])
             
-            self._ilp._d = [self._d[ogtosqr[i]].item()  for i in range(n*m)]
+            self._ilp._d = [self._d[sqrtoog[i]].item()  for i in range(n*m)]
             if self._cuts:
-                self._ilp._dslack = [self._d_slack[ogtosqr[i]].item()  for i in range(n*m)]
-                self._ilp._w = [myw[ogtosqr[i]] for i in range(len(myw))]
+                self._ilp._dslack = [self._d_slack[sqrtoog[i]].item()  for i in range(n*m)]
+                self._ilp._w = [myw[sqrtoog[i]] for i in range(len(myw))]
                 self._ilp._myzetadic = myzetadic
                 self._ilp._zetafactor = zetafactor
                 self._ilp._Delta = self._Delta *self._vol_scal
@@ -224,8 +226,12 @@ class TRS:
             if -1>0:
                 for i in range(self._ilp._n):
                     for j in range(self._ilp._m):
-                        if (i % 2) == (j % 2):
-                            self._ilp._d[i*self._ilp._m+j].setAttr("BranchPriority",100)
+                        branchprio = 0
+                        if (i % 2) == 0: 
+                            branchprio+=50
+                        if (j % 2) == 0:
+                            branchprio+=50
+                        self._ilp._d[i*self._ilp._m+j].setAttr("BranchPriority",branchprio)
                             
     
     def update_radius(self, Delta):
@@ -338,8 +344,9 @@ class TRS:
 
     def incb_fullyconnected_cuttingplanes(self, model, where):
         if where == grb.GRB.Callback.MIPNODE and model.cbGet(grb.GRB.Callback.MIPNODE_STATUS)==grb.GRB.OPTIMAL:
-            model._callcounterfull=1
-        if where == grb.GRB.Callback.MIPNODE and model.cbGet(grb.GRB.Callback.MIPNODE_STATUS)==grb.GRB.OPTIMAL and model._mycounterfull<5 and model._callcounterfull%(10+5*model._mycounterfull)==1 and model._callcounterfull<250:
+            model._callcounterfull+=1
+
+        if where == grb.GRB.Callback.MIPNODE and model.cbGet(grb.GRB.Callback.MIPNODE_STATUS)==grb.GRB.OPTIMAL and model._mycounterfull<10 and model._callcounterfull%(10+5*model._mycounterfull)==1 and model._callcounterfull<500:
             n=model._n
             m=model._m
             w= model._w
@@ -371,10 +378,12 @@ class TRS:
                             usescap.append(i)
                             remcap-= abs(myd[i])
                 if conti: # if fractional append them to nodes and the wjnodes list
+                    nodes.append(i)
                     for j in range(wmin,wmax+1):
                         if w[i]>=j-0.000001 and w[i]<=j+0.000001:
-                            nodes.append(i)
+                            
                             wjnodes[j].append(i)
+
 
             #determine which previous entry we choose, only work on the largest connected component of this value         
             longest=0        
@@ -395,11 +404,11 @@ class TRS:
             
 
             # we only want to add a cut if the capacity is not to small or large compared to the component
-
             if 0.1*len(biggestlist)< actualcap and actualcap<0.9*len(biggestlist):
                 addcost = calc_weights.calc_weights(len(biggestlist),biggestlist,n,n*m,actualcap,Delta)
                 newset = set()
                 for key in addcost.keys():
+     
                     if key[0]>-1:
                         newset.add(key[0])
                         newset.add(key[1])
@@ -410,7 +419,7 @@ class TRS:
                 while len(newset) < actualcap and len(newset)>0:
                     actualcap-= len(newset)
                     capoffset+=len(newset)
-                    
+                
                 if 0.1*len(newset)< actualcap and actualcap<0.9*len(newset):
                     a1 = max(0,actualcap * (len(newset)-actualcap))
                     ell = min(len(newset),Delta-capoffset)  #Delta-capoffset
@@ -442,11 +451,12 @@ class TRS:
                     # rhs: first term are the jumps (factor before is due to the definition of the zeta and the weights from the shortest paths (weights double thats why 0.5 factor)), second and third term are the big M terms which ensure that no integer point is cut off if less capacity is spend on nodes in usescap
                     model.cbCut(grb.quicksum(factor * model._dslack[i] for i in newset if i in dslackset) + grb.quicksum(factor * dsign[i]*d[i] for i in newset if i in dset)- factor * capoffset <= grb.quicksum(0.5* addcost[key] *(1.0/zetafactor[key])* myzetadic[key] for key in addcost.keys() if key[0]>-1) - grb.quicksum(factor2 * model._dslack[i] for i in usescap if i in dslackset) - grb.quicksum(factor2 * dsign[i]*d[i] for i in usescap if i in dset)   + factor2*(Delta-remcap))
                     model._mycounterfull+=1
+   
         
     def incb_boxcuttingplanes(self, model, where):
         if where == grb.GRB.Callback.MIPNODE and model.cbGet(grb.GRB.Callback.MIPNODE_STATUS)==grb.GRB.OPTIMAL:
-            model._callcounterbox=1
-        if where == grb.GRB.Callback.MIPNODE and model.cbGet(grb.GRB.Callback.MIPNODE_STATUS)==grb.GRB.OPTIMAL and model._mycounterbox<5 and model._callcounterbox%(10+5*model._mycounterbox)==1 and model._callcounterbox<250:
+            model._callcounterbox+=1
+        if where == grb.GRB.Callback.MIPNODE and model.cbGet(grb.GRB.Callback.MIPNODE_STATUS)==grb.GRB.OPTIMAL and model._mycounterbox<10 and model._callcounterbox%(10+5*model._mycounterbox)==1 and model._callcounterbox<500:
             n=model._n
             m=model._m
             w= model._w
@@ -563,6 +573,7 @@ class TRS:
                 # rhs: first term are the jumps (factor before is due to the definition of the zeta), second and third term are the big M terms which ensure that no integer point is cut off if less capacity is spend on nodes in usescap
                 model.cbCut(grb.quicksum(factor * model._dslack[i] for i in gridnodes if w[i] ==takenval and i in dslackset) + grb.quicksum(factor * dsign[i]*d[i] for i in gridnodes if w[i] ==takenval and i in dset) - factor* capoffset <= grb.quicksum((1.0/zetafactor[key])* myzetadic[key] for key in mykeys) + (factor+2)* (Delta-remcap) - (factor+2)*  grb.quicksum( model._dslack[i] for i in usescap if i in dslackset) - (factor+2)*  grb.quicksum( dsign[i]* d[i] for i in usescap if i in dset))
                 model._mycounterbox+=1
+                
 
     def incb_tvh_lazyconstraints(self, model, where):
         if where == grb.GRB.Callback.MIPSOL:
@@ -653,6 +664,12 @@ class TRS:
 
         self._tvh_ctr = 0
         self._reg_offset = reg_offset
+        
+        if self._cuts:
+            self._ilp._mycounterfull =0
+            self._ilp._mycounterbox =0
+            self._ilp._callcounterbox=0
+            self._ilp._callcounterfull=0
 
         if self._tvh is not None:
             self.start_time = time.time()
@@ -661,13 +678,9 @@ class TRS:
             self.end_time = time.time()
 
         else:
-     
-            self.start_time = time.time()            
+            self.start_time = time.time()          
             self._ilp.optimize(self.tve_cb)
             self.end_time = time.time()
-
-            
-
 
         if self._tvh is not None:
             self._logger.info(
