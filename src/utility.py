@@ -12,6 +12,10 @@ from pathlib import Path
 from petsc4py import PETSc
 
 
+def make_w_integer_in_limits(w, wlim):
+    return np.minimum(np.maximum(np.rint(w), np.min(wlim)), np.max(wlim))
+
+
 def save_wu(w_vec, fn, opt_, dir_prefix_, save_ctrls_):
     if save_ctrls_:
         path = Path.cwd() / dir_prefix_
