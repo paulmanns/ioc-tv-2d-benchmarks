@@ -20,6 +20,7 @@ class TRS:
             tvh=None,
             bnd=False,            
             cuts=False,
+            early_termination=False,
             dof_indices=None,
             dir_prefix=".",
             log_level=logging.INFO,                        
@@ -36,6 +37,7 @@ class TRS:
         self._tvh = tvh
         self._bnd = bnd
         self._cuts = cuts
+        self._early_termination = early_termination
         self._dir_prefix = dir_prefix
         self._dof_indices = np.arange(w_vec.size, dtype=np.intp) \
             if dof_indices is None else dof_indices
@@ -329,18 +331,16 @@ class TRS:
         if model._activecuts:
             self.incb_fullyconnected_cuttingplanes(model, where)
             self.incb_boxcuttingplanes(model, where)
- 
-
-        
-        self.incb_early_termination_handler(model, where)
+        if self._early_termination:
+            self.incb_early_termination_handler(model, where)
 
     def tvh_cb(self, model, where):
         if model._activecuts:
             self.incb_fullyconnected_cuttingplanes(model, where)
             self.incb_boxcuttingplanes(model, where)
-
         self.incb_tvh_lazyconstraints(model, where)
-        self.incb_early_termination_handler(model, where)
+        if self._early_termination:
+            self.incb_early_termination_handler(model, where)
 
     def incb_fullyconnected_cuttingplanes(self, model, where):
         if where == grb.GRB.Callback.MIPNODE and model.cbGet(grb.GRB.Callback.MIPNODE_STATUS)==grb.GRB.OPTIMAL:

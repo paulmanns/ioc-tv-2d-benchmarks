@@ -10,6 +10,7 @@ def ad_create_trs(
         log_level,
         opt_,
         cuts_,
+        early_termination_,
         dof_indices=None):
     assert isinstance(opt_, opt.Opt)
     return trs.TRS(
@@ -23,6 +24,7 @@ def ad_create_trs(
         opt_._tvh,
         opt_._bnd,
         cuts_,
+        early_termination_,
         dof_indices,
         dir_prefix,
         log_level)

@@ -7,21 +7,14 @@ import src.utility as utility
 import src.slip as slip
 import src.tvs as tvs
 import src.heuristic_initialization as heuristic_ini
-
-from pathlib import Path
-
-
-def save_wu(w_vec, fn, opt_, dir_prefix):
-    path = Path.cwd() / dir_prefix
-    path.mkdir(parents=True, exist_ok=True)    
-    np.save(path / (fn + ".npy"), w_vec)
-    opt_.save_w(w_vec, fn)
-    opt_.save_u4w(w_vec, "u4" + fn)
+import src.utility as utility
 
 
 def run_choupi(
         cuts_=False,
-        use_heuristic_ini_=True):
+        early_termination_=False,
+        heuristic_ini_=False,
+        save_ctrls_=False):
     
     w0_heuristic = None    
     for use_tvh in [False, True]:
@@ -29,16 +22,19 @@ def run_choupi(
         dir_prefix = "choupi_%d_%d_%d" % (
             np.int32(use_tvh), 
             np.int32(cuts_),
-            np.int32(use_heuristic_ini_)
+            np.int32(early_termination_),
+            np.int32(heuristic_ini_)
         )
         opt_ = opt.Opt(
             dir_prefix=dir_prefix,
             use_tvh=use_tvh)
         n_w = opt_._wd_normalized.size       
         w0 = np.zeros((n_w,))
-        create_trs_ = partial(trs.choupi_create_trs, opt_=opt_, cuts_=cuts_)
+        create_trs_ = partial(trs.choupi_create_trs,
+                opt_=opt_, cuts_=cuts_, early_termination_=early_termination_
+        )
 
-        if use_heuristic_ini_ and w0_heuristic is None:
+        if heuristic_ini_ and w0_heuristic is None:
             tvs_ = tvs.TVs(opt_._tve, 1e-2, opt_._bnd)
             hi = heuristic_ini.HeuristicInitializer(
                 dir_prefix=dir_prefix,
@@ -59,7 +55,10 @@ def run_choupi(
             opt_.df,
             opt_.fdf,
             opt_.reg,
-            partial(save_wu, opt_=opt_, dir_prefix=dir_prefix),
+            partial(utility.save_wu,
+                opt_=opt_,
+                dir_prefix_=dir_prefix,
+                save_ctrls_=save_ctrls_),
             opt_.L1_norm,           
             opt_.alpha_normalized,
             opt_.w_cell_volumes.min(),
