@@ -8,7 +8,7 @@ import src.slip as slip
 import src.create_hi as create_hi
 
 
-def run_choupi(
+def run_exact(
         use_tvh_=True,
         cuts_=False,
         early_termination_=False,
