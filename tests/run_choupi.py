@@ -5,7 +5,6 @@ import src.choupi.opt as opt
 import src.choupi.create_trs as trs
 import src.utility as utility
 import src.slip as slip
-import src.utility as utility
 import src.create_hi as create_hi
 
 
@@ -16,8 +15,8 @@ def run_choupi(
         heuristic_ini_=False,
         heuristic_ini_reg_=1e-2,
         save_ctrls_=False
-    ):   
-    np.random.seed(25092025)     
+    ):
+    np.random.seed(25092025)
     dir_prefix = "helmholtz_%d_%d_%d_%d" % (
         np.int32(use_tvh_), 
         np.int32(cuts_),
@@ -27,9 +26,9 @@ def run_choupi(
     opt_ = opt.Opt(dir_prefix=dir_prefix, use_tvh=use_tvh_)
     w0 = np.zeros((opt_._wd_normalized.size,))
     create_trs_ = partial(trs.choupi_create_trs,
-            opt_=opt_,
-            cuts_=cuts_,
-            early_termination_=early_termination_
+        opt_=opt_,
+        cuts_=cuts_,
+        early_termination_=early_termination_
     )
     slip_ = slip.SLIP(
         create_trs_,

@@ -5,7 +5,6 @@ import src.helmholtz.opt as opt
 import src.helmholtz.create_trs as trs
 import src.utility as utility
 import src.slip as slip
-import src.utility as utility
 import src.create_hi as create_hi
 
 
@@ -16,8 +15,8 @@ def run_helmholtz(
         heuristic_ini_=False,
         heuristic_ini_reg_=1e-2,
         save_ctrls_=False
-    ):   
-    np.random.seed(25092025)     
+    ):
+    np.random.seed(25092025)
     dir_prefix = "helmholtz_%d_%d_%d_%d" % (
         np.int32(use_tvh_), 
         np.int32(cuts_),
@@ -25,7 +24,7 @@ def run_helmholtz(
         np.int32(heuristic_ini_)
     )
     opt_ = opt.Opt(dir_prefix=dir_prefix, use_tvh=use_tvh_)
-    w0 = np.zeros((opt_.w_cell_volumes.size,))    
+    w0 = np.zeros((opt_.w_cell_volumes.size,))
     create_trs_ = partial(trs.helmholtz_create_trs,
         opt_=opt_,
         cuts_=cuts_,
