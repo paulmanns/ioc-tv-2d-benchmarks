@@ -659,9 +659,6 @@ class TRS:
         self._ilp.setParam('LogFile', str(path / str("%04u_%02u.log" % (n, k))))
         self._ilp.setParam('PreCrush', 1)
         
-        
-
-
         self._tvh_ctr = 0
         self._reg_offset = reg_offset
         
@@ -676,7 +673,6 @@ class TRS:
             self._ilp.Params.LazyConstraints = 1
             self._ilp.optimize(self.tvh_cb)
             self.end_time = time.time()
-
         else:
             self.start_time = time.time()          
             self._ilp.optimize(self.tve_cb)
