@@ -674,7 +674,7 @@ class TRS:
                 self.end_time = time.time()
             else:
                 self.start_time = time.time()
-                gap = np.Inf
+                gap = np.inf
                 Mdivphi = None
                 tvh_ctr_ = 0
                 while gap > self.MIP_GAP:

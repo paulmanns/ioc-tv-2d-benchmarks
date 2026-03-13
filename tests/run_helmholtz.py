@@ -10,12 +10,12 @@ import src.create_hi as create_hi
 
 def run_helmholtz(
         use_tvh=True,
-        tvh_lazy=True,
+        tvh_lazy=False,
         cuts=True,
         early_termination=False,
         heuristic_ini=False,
         heuristic_ini_reg=1e-2,
-        save_ctrls_=False
+        save_ctrls=False
     ):
     np.random.seed(25092025)
     dir_prefix = "helmholtz_%d_%d_%d_%d_%d" % (
@@ -42,11 +42,12 @@ def run_helmholtz(
         partial(utility.save_wu,
             opt_=opt_,
             dir_prefix_=dir_prefix,
-            save_ctrls_=save_ctrls_),
+            save_ctrls_=save_ctrls),
         opt_.L1_norm,
         opt_.alpha_normalized,
         opt_.w_cell_volumes.min(),
         opt_.w_max_l1_difference,
+        max_iter=4,
         dir_prefix=dir_prefix
     )
 
