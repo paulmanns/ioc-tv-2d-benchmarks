@@ -18,6 +18,7 @@ class TRS:
             wmax,
             tve,
             tvh=None,
+            tvh_lazy=True,
             bnd=False,            
             cuts=False,
             early_termination=False,
@@ -35,6 +36,7 @@ class TRS:
         self._wmax = wmax
         self._tve = tve
         self._tvh = tvh
+        self._tvh_lazy = tvh_lazy
         self._bnd = bnd
         self._cuts = cuts
         self._early_termination = early_termination
@@ -53,6 +55,7 @@ class TRS:
         self.SMALL_DELTA_THRESHOLD = 8 * vol_vec.min()        
         self.MIN_TIME = 10
         self.MAX_TIME_FOR_LARGE_DELTA = 1200
+        self.MIP_GAP = 1e-4
 
         # Create subproblem Gurobi model.
         self.setup_ilp()
@@ -166,14 +169,10 @@ class TRS:
         self._ilp._scaledelta = self._vol_scal
         self._ilp._activecuts = self._cuts
         
-        #if self._cuts or self._branch
         if self._cuts:
-            #print(self._tve._dof2ctr[self._dof_indices[0]])
             mylist= [[round(10000000*self._tve._dof2ctr[self._dof_indices[i]][0]), round(10000000*self._tve._dof2ctr[self._dof_indices[i]][1]), i] for i in range(len(self._dof_indices))]  #not ideal change?
             myw = [self._w_vec[self._dof_indices[i]] for i in range(self._dof_indices.size)]
             mylist.sort(key=lambda i: (i[0], i[1]))
-            #print(mylist)
-            #exit(1)
             n=0
             while (mylist[0][0] == mylist[n][0]):
                 n+=1
@@ -655,7 +654,7 @@ class TRS:
         self._ilp.setParam('LogToConsole', 0)
         self._ilp.setParam('OutputFlag', 1)
         self._ilp.setParam('LogToConsole', 0)
-        self._ilp.setParam('MIPGap', 1e-4)
+        self._ilp.setParam('MIPGap', self.MIP_GAP)
         self._ilp.setParam('LogFile', str(path / str("%04u_%02u.log" % (n, k))))
         self._ilp.setParam('PreCrush', 1)
         
@@ -667,17 +666,46 @@ class TRS:
             self._ilp._mycounterbox =0
             self._ilp._callcounterbox=0
             self._ilp._callcounterfull=0
-
         if self._tvh is not None:
-            self.start_time = time.time()
-            self._ilp.Params.LazyConstraints = 1
-            self._ilp.optimize(self.tvh_cb)
-            self.end_time = time.time()
+            if self._tvh_lazy:
+                self.start_time = time.time()
+                self._ilp.Params.LazyConstraints = 1
+                self._ilp.optimize(self.tvh_cb)
+                self.end_time = time.time()
+            else:
+                self.start_time = time.time()
+                gap = np.Inf
+                Mdivphi = None
+                tvh_ctr_ = 0
+                while gap > self.MIP_GAP:
+                    if Mdivphi is not None:
+                        self._ilp.addConstr(
+                            Mdivphi[self._dof_indices] @ self._d \
+                            <= self._V_int - Mdivphi @ self._w_vec
+                        )
+                    self._ilp.optimize(self.tve_cb)
+                    wtrial_vec = np.rint(self._w_vec)
+                    wtrial_vec[self._dof_indices] += self._d.x
+                    T_ = self._V_int.x + self._V_bnd.x
+
+                    tvh_, Mdivphi = self._tvh.eval_tvh(wtrial_vec, self._bnd)                    
+                    self._logger.info(
+                        "%04u,%02u:no phi = %4d" % (n, k, tvh_ctr_)
+                    )
+                    self._logger.info(
+                        "%04u,%02u:TV/c   =  %.2e" % (n, k, T_)
+                    )                
+                    self._logger.info(
+                        "%04u,%02u:TVh    =  %.2e" % (n, k, tvh_)
+                    )                        
+                    gap = tvh_ - T_
+                    tvh_ctr_ += 1
+
+                self.end_time = time.time()
         else:
             self.start_time = time.time()          
             self._ilp.optimize(self.tve_cb)
             self.end_time = time.time()
-
         if self._tvh is not None:
             self._logger.info(
                 "%04u,%02u:TV/c   =  %.2e" % (n, k, self._V_int.x + self._V_bnd.x)
