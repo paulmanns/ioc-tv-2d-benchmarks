@@ -51,7 +51,7 @@ class TRS:
         self._setup_logging(dir_prefix, log_level)
 
         # Constants for control flow of subproblem solver.
-        self.TVH_VIOLATION_TOL = 1e-10
+        self.TVH_VIOLATION_TOL = 1e-5
         self.SMALL_DELTA_THRESHOLD = 8 * vol_vec.min()        
         self.MIN_TIME = 10
         self.MAX_TIME_FOR_LARGE_DELTA = 1200
@@ -677,7 +677,7 @@ class TRS:
                 gap = np.inf
                 Mdivphi = None
                 tvh_ctr_ = 0
-                while gap > self.MIP_GAP:
+                while gap > self.TVH_VIOLATION_TOL:
                     if Mdivphi is not None:
                         self._ilp.addConstr(
                             Mdivphi[self._dof_indices] @ self._d \
@@ -699,6 +699,8 @@ class TRS:
                         "%04u,%02u:TVh    =  %.2e" % (n, k, tvh_)
                     )                        
                     gap = tvh_ - T_
+                    if T_ > 0:
+                        gap /= T_
                     tvh_ctr_ += 1
 
                 self.end_time = time.time()
