@@ -11,6 +11,7 @@ def choupi_create_trs(
         opt_,
         cuts_,
         early_termination_,
+        tvh_lazy=True,
         dof_indices=None):
     assert isinstance(opt_, opt.Opt)
     return trs.TRS(
@@ -22,6 +23,7 @@ def choupi_create_trs(
         opt_._wlim.max(),
         opt_._tve,
         opt_._tvh,
+        tvh_lazy,
         opt_._bnd,
         cuts_,
         early_termination_,

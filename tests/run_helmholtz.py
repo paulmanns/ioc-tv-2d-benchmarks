@@ -11,7 +11,7 @@ import src.create_hi as create_hi
 def run_helmholtz(
         use_tvh=True,
         tvh_lazy=True,
-        cuts=True,
+        cuts=False,
         early_termination=False,
         heuristic_ini=False,
         heuristic_ini_reg=1e-2,

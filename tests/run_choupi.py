@@ -9,26 +9,29 @@ import src.create_hi as create_hi
 
 
 def run_choupi(
-        use_tvh_=True,
-        cuts_=True,
-        early_termination_=False,
-        heuristic_ini_=False,
-        heuristic_ini_reg_=1e-2,
-        save_ctrls_=False
+        use_tvh=True,
+        tvh_lazy=False,
+        cuts=False,
+        early_termination=False,
+        heuristic_ini=False,
+        heuristic_ini_reg=1e-2,
+        save_ctrls=False
     ):
     np.random.seed(25092025)
-    dir_prefix = "helmholtz_%d_%d_%d_%d" % (
-        np.int32(use_tvh_), 
-        np.int32(cuts_),
-        np.int32(early_termination_),
-        np.int32(heuristic_ini_)
+    dir_prefix = "choupi_%d_%d_%d_%d_%d" % (
+        np.int32(use_tvh), 
+        np.int32(tvh_lazy),
+        np.int32(cuts),
+        np.int32(early_termination),
+        np.int32(heuristic_ini)
     )
-    opt_ = opt.Opt(dir_prefix=dir_prefix, use_tvh=use_tvh_)
+    opt_ = opt.Opt(dir_prefix=dir_prefix, use_tvh=use_tvh)
     w0 = np.zeros((opt_._wd_normalized.size,))
     create_trs_ = partial(trs.choupi_create_trs,
         opt_=opt_,
-        cuts_=cuts_,
-        early_termination_=early_termination_
+        cuts_=cuts,
+        early_termination_=early_termination,
+        tvh_lazy=tvh_lazy
     )
     slip_ = slip.SLIP(
         create_trs_,
@@ -39,18 +42,19 @@ def run_choupi(
         partial(utility.save_wu,
             opt_=opt_,
             dir_prefix_=dir_prefix,
-            save_ctrls_=save_ctrls_),
+            save_ctrls_=save_ctrls),
         opt_.L1_norm,
         opt_.alpha_normalized,
         opt_.w_cell_volumes.min(),
         opt_.w_max_l1_difference,
+        max_iter=4,
         dir_prefix=dir_prefix
     )
 
     w0_heuristic = None
-    if heuristic_ini_:
+    if heuristic_ini:
         w0_heuristic = create_hi.compute_w0_heuristic(
-            opt_, heuristic_ini_reg_, w0, dir_prefix
+            opt_, heuristic_ini_reg, w0, dir_prefix
         )
     if w0_heuristic is not None:
         w0[:] = utility.make_w_integer_in_limits(w0_heuristic, opt_._wlim)
