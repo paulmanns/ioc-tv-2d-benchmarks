@@ -7,14 +7,11 @@ from functools import partial
 import src.utility as utility
 import src.slip as slip
 import src.create_hi as create_hi
+import src.create_trs as create_trs
 
 
 def get_optlib(name):
     return importlib.import_module("src.%s.opt" % name)
-
-
-def get_createtrslib(name):
-    return importlib.import_module("src.%s.create_trs" % name)
 
 
 def run_holistic(
@@ -39,7 +36,7 @@ def run_holistic(
 
     opt = get_optlib(name).Opt(dir_prefix=dir_prefix, use_tvh=use_tvh)
     w0 = np.zeros((opt.nw,))
-    create_trs_ = partial(get_createtrslib(name).create_trs,
+    create_trs_ = partial(create_trs.create_trs,
         opt_=opt,
         cuts_=cuts,
         early_termination_=early_termination,
