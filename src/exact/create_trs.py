@@ -2,7 +2,7 @@ import src.exact.opt as opt
 import src.trs as trs
 
 
-def exact_create_trs(
+def create_trs(
         c_vec, 
         w_vec, 
         Delta,
@@ -11,6 +11,7 @@ def exact_create_trs(
         opt_,
         cuts_,
         early_termination_,
+        tvh_lazy=True,
         dof_indices=None):
     assert isinstance(opt_, opt.Opt)
     return trs.TRS(
@@ -22,6 +23,7 @@ def exact_create_trs(
         opt_._wlim.max(),
         opt_._tve,
         opt_._tvh,
+        tvh_lazy,
         opt_._bnd,
         cuts_,
         early_termination_,

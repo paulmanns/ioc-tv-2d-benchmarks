@@ -39,7 +39,7 @@ def run_choupi_patches(cuts_=False,
         assert npatches == len(dof_subsets)
         assert npatches == w_max_l1_differences.size
 
-        create_trs_ = partial(trs.choupi_create_trs,
+        create_trs_ = partial(trs.create_trs,
             opt_=opt_,
             cuts_=cuts_,
             early_termination_=early_termination_)
@@ -118,7 +118,7 @@ def run_choupi_patches_lprelax(
         assert npatches == len(dof_subsets)
         assert npatches == w_max_l1_differences.size
 
-        create_trs_ = partial(trs.choupi_create_trs, opt_=opt_, cuts_=cuts_)
+        create_trs_ = partial(trs.create_trs, opt_=opt_, cuts_=cuts_)
         create_dof_subsets_ = partial(create_dof_subsets_lp_relax,
             opt_=opt_,
             cuts_=cuts_,

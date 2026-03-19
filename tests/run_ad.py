@@ -18,7 +18,7 @@ def run_ad(cuts_=False,
         np.random.seed(25092025)
         dir_prefix = "ad_%d_%d" % (np.int32(use_tvh), cuts_)
         opt_ = opt.Opt(dir_prefix=dir_prefix, use_tvh=use_tvh)
-        create_trs_ = partial(trs.ad_create_trs,
+        create_trs_ = partial(trs.create_trs,
             opt_=opt_,
             cuts_=cuts_,
             early_termination_=early_termination_)

@@ -1,8 +1,7 @@
-import src.helmholtz.opt as opt
 import src.trs as trs
 
 
-def helmholtz_create_trs(
+def create_trs(
         c_vec, 
         w_vec, 
         Delta,
@@ -13,7 +12,6 @@ def helmholtz_create_trs(
         early_termination_,
         tvh_lazy=True,
         dof_indices=None):
-    assert isinstance(opt_, opt.Opt)
     return trs.TRS(
         c_vec,
         opt_.w_cell_volumes,

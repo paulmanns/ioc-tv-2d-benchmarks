@@ -26,8 +26,8 @@ def run_choupi(
         np.int32(heuristic_ini)
     )
     opt_ = opt.Opt(dir_prefix=dir_prefix, use_tvh=use_tvh)
-    w0 = np.zeros((opt_._wd_normalized.size,))
-    create_trs_ = partial(trs.choupi_create_trs,
+    w0 = np.zeros((opt_.nw,))
+    create_trs_ = partial(trs.create_trs,
         opt_=opt_,
         cuts_=cuts,
         early_termination_=early_termination,

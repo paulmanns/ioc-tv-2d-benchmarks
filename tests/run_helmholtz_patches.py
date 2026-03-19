@@ -35,7 +35,7 @@ def run_helmholtz_patches(
         w_max_l1_differences = np.ravel(
             rpc.w_max_l1_differences(opt_._wlim, opt_.w_cell_volumes))        
                 
-        create_trs_ = partial(trs.helmholtz_create_trs,
+        create_trs_ = partial(trs.create_trs,
             opt_=opt_,
             cuts_=cuts_,
             early_termination_=early_termination_)

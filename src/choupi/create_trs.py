@@ -2,7 +2,7 @@ import src.choupi.opt as opt
 import src.trs as trs
 
 
-def choupi_create_trs(
+def create_trs(
         c_vec, 
         w_vec, 
         Delta,

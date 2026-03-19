@@ -25,7 +25,7 @@ def run_exact(
     )
     opt_ = opt.Opt(dir_prefix=dir_prefix, use_tvh=use_tvh_)
     w0 = np.zeros((opt_.nw,))
-    create_trs_ = partial(trs.exact_create_trs,
+    create_trs_ = partial(trs.create_trs,
         opt_=opt_,
         cuts_=cuts_,
         early_termination_=early_termination_
