@@ -196,6 +196,11 @@ class Opt:
                 utility.filter_rectangle_dofs(
                     self._xlim_scatterer, self._ylim_scatterer, self._pde._DG0
             ))
+    
+    @cached_property
+    def nw(self):
+        return self._tve._DG0.dofmap.index_map.size_global \
+            * self._tve._DG0.dofmap.index_map_bs
 
     def _eval_j(self, u):
         usum = u + self._u0

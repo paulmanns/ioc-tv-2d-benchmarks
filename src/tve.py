@@ -135,6 +135,13 @@ class TVe:
         save_npz(str(path / "tve_bnd_csr.npz"), bdo_csr)
         self._logger.info("Assembling boundary differences operator done.")
         return bdo_csr
+    
+    def _create_dof2ctr(self):
+        return self._DG0.tabulate_dof_coordinates()[:,:2]
+
+    @cached_property
+    def _dof2ctr(self):
+        return self._create_dof2ctr()
 
     @cached_property
     # facets (edges) to squares map

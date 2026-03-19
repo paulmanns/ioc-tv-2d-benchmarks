@@ -15,8 +15,13 @@ def save_wu(w_vec, fn, opt_):
     opt_.save_u4w(w_vec, "u4" + fn)
 
 
-def run_choupi_random(cuts_=False, npx=4, npy=4, overlapx=0.125, overlapy=0.125):
-    for use_tvh in [False, True]:
+def run_choupi_random(cuts_=False,                  
+    npx=4, npy=4, overlapx=0.125, overlapy=0.125,
+    early_termination_=False,
+    heuristic_ini_=False, #add
+    save_ctrls_=False
+    ):
+    for use_tvh in [True]:
         np.random.seed(25092025)
         dir_prefix = "choupi_%d_%d_patches_%d_%d_random" \
             % (np.int32(use_tvh), cuts_, npx, npy)
@@ -37,7 +42,8 @@ def run_choupi_random(cuts_=False, npx=4, npy=4, overlapx=0.125, overlapy=0.125)
         assert npatches == len(dof_subsets)
         assert npatches == w_max_l1_differences.size
 
-        create_trs_ = partial(trs.choupi_create_trs, opt_=opt_, cuts_=cuts_)
+        create_trs_ = partial(trs.create_trs,
+            opt_=opt_, cuts_=cuts_, early_termination_=early_termination_)
         slip_ = slip.RandomPatchSLIP(
             create_trs_,
             npatches,
@@ -46,7 +52,10 @@ def run_choupi_random(cuts_=False, npx=4, npy=4, overlapx=0.125, overlapy=0.125)
             opt_.df,
             opt_.fdf,
             opt_.reg,
-            partial(save_wu, opt_=opt_),
+            partial(save_wu,
+                opt_=opt_,
+                dir_prefix_=dir_prefix,
+                save_ctrls_=save_ctrls_),
             opt_.L1_norm,           
             opt_.alpha_normalized,
             opt_.w_cell_volumes.min(),
@@ -109,7 +118,7 @@ def run_choupi_random_lprelax(
         assert npatches == len(dof_subsets)
         assert npatches == w_max_l1_differences.size
 
-        create_trs_ = partial(trs.choupi_create_trs, opt_=opt_, cuts_=cuts_)
+        create_trs_ = partial(trs.create_trs, opt_=opt_, cuts_=cuts_)
         create_dof_subsets_ = partial(create_dof_subsets_lp_relax,
             opt_=opt_,
             cuts_=cuts_,

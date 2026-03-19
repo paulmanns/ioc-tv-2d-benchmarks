@@ -1,8 +1,7 @@
-import src.ad.opt as opt
 import src.trs as trs
 
 
-def ad_create_trs(
+def create_trs(
         c_vec, 
         w_vec, 
         Delta,
@@ -10,8 +9,9 @@ def ad_create_trs(
         log_level,
         opt_,
         cuts_,
+        early_termination_,
+        tvh_lazy=True,
         dof_indices=None):
-    assert isinstance(opt_, opt.Opt)
     return trs.TRS(
         c_vec,
         opt_.w_cell_volumes,
@@ -21,11 +21,10 @@ def ad_create_trs(
         opt_._wlim.max(),
         opt_._tve,
         opt_._tvh,
+        tvh_lazy,
         opt_._bnd,
         cuts_,
+        early_termination_,
         dof_indices,
         dir_prefix,
         log_level)
-
-# TODO: unify -> create_trs for all opt 
-#       (opt must provide interface for create_trs to work)

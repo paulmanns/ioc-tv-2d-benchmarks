@@ -28,7 +28,7 @@ class RectanglePatchHandler:
         self._x_min = np.min(self._V._mesh.geometry.x[:, 0])
         self._x_max = np.max(self._V._mesh.geometry.x[:, 0])
         self._y_min = np.min(self._V._mesh.geometry.x[:, 1])
-        self._y_max = np.max(self._V._mesh.geometry.x[:, 1])        
+        self._y_max = np.max(self._V._mesh.geometry.x[:, 1])   
 
         self._setup_logging(dir_prefix, log_level)        
 
@@ -59,12 +59,13 @@ class RectanglePatchHandler:
 
         hx = (self._x_max - self._x_min) / self._npx
         hy = (self._y_max - self._y_min) / self._npy
-        ctrsx = (.5 + np.arange(self._npx)) * hx
-        ctrsy = (.5 + np.arange(self._npy)) * hy
+        ctrsx = self._x_min + (.5 + np.arange(self._npx)) * hx
+        ctrsy = self._y_min + (.5 + np.arange(self._npy)) * hy
+
         xl = ctrsx - .5 * hx * (1. + self._overlapx)
         xu = ctrsx + .5 * hx * (1. + self._overlapx)
         yl = ctrsy - .5 * hy * (1. + self._overlapy)
-        yu = ctrsy + .5 * hy * (1. + self._overlapy)
+        yu = ctrsy + .5 * hy * (1. + self._overlapy)        
 
         dof_subset_mat = []
         for ix in range(self._npx):

@@ -179,6 +179,11 @@ class Opt:
     def w_space(self):
         return self._tve._DG0
 
+    @cached_property
+    def nw(self):
+        return self._tve._DG0.dofmap.index_map.size_global \
+            * self._tve._DG0.dofmap.index_map_bs
+
     def save_w(self, w_vec, fn):
         self._save_w_normalized_as_png_img(self._w_scal * w_vec, fn)
 

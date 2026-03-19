@@ -7,7 +7,22 @@ from dolfinx import fem, mesh
 from mpi4py import MPI
 from scipy.sparse import csr_matrix
 from scipy.spatial.distance import cdist
+from pathlib import Path
+
 from petsc4py import PETSc
+
+
+def make_w_integer_in_limits(w, wlim):
+    return np.minimum(np.maximum(np.rint(w), np.min(wlim)), np.max(wlim))
+
+
+def save_wu(w_vec, fn, opt_, dir_prefix_, save_ctrls_):
+    if save_ctrls_:
+        path = Path.cwd() / dir_prefix_
+        path.mkdir(parents=True, exist_ok=True)    
+        np.save(path / (fn + ".npy"), w_vec)
+    opt_.save_w(w_vec, fn)
+    opt_.save_u4w(w_vec, "u4" + fn)
 
 
 def indices_to_mask(indices, shape):

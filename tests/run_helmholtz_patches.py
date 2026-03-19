@@ -7,16 +7,18 @@ import src.helmholtz.create_trs as trs
 import src.utility as utility
 import src.patch_slip as slip
 import src.patch_dofs as pd
-
-
-def save_wu(w_vec, fn, opt_):
-    opt_.save_w(w_vec, fn)
-    opt_.save_u4w(w_vec, "u4" + fn)
+import src.tvs as tvs
+import src.heuristic_initialization as heuristic_ini
+import src.utility as utility
 
 
 def run_helmholtz_patches(
-        cuts_=False, npx=2, npy=2, overlapx=0.2, overlapy=0.2):
-    for use_tvh in [False, True]:
+        cuts_=False,
+        npx=2, npy=2, overlapx=0.2, overlapy=0.2,
+        early_termination_=False,
+        heuristic_ini_=False, #add
+        save_ctrls_=False):
+    for use_tvh in [True]:
         dir_prefix = "helmholtz_%d_%d_patches_%d_%d" \
             % (np.int32(use_tvh), cuts_, npx, npy)     
         opt_ = opt.Opt(dir_prefix=dir_prefix, use_tvh=use_tvh)
@@ -33,7 +35,10 @@ def run_helmholtz_patches(
         w_max_l1_differences = np.ravel(
             rpc.w_max_l1_differences(opt_._wlim, opt_.w_cell_volumes))        
                 
-        create_trs_ = partial(trs.helmholtz_create_trs, opt_=opt_, cuts_=cuts_)
+        create_trs_ = partial(trs.create_trs,
+            opt_=opt_,
+            cuts_=cuts_,
+            early_termination_=early_termination_)
         slip_ = slip.PatchSLIP(
             create_trs_,
             npatches,
@@ -42,7 +47,10 @@ def run_helmholtz_patches(
             opt_.df,
             opt_.fdf,
             opt_.reg,
-            partial(save_wu, opt_=opt_),
+            partial(utility.save_wu,
+                opt_=opt_,
+                dir_prefix_=dir_prefix,
+                save_ctrls_=save_ctrls_),
             opt_.L1_norm,           
             opt_.alpha_normalized,
             opt_.w_cell_volumes.min(),
@@ -53,3 +61,7 @@ def run_helmholtz_patches(
         n_w = opt_.w_cell_volumes.size
         slip_.optimize(np.zeros((n_w,)))
         utility.clear_loggers(dir_prefix)
+
+
+if __name__=="__main__":
+    run_helmholtz_patches()
