@@ -76,13 +76,13 @@ def run_holistic(
 if __name__=="__main__":
     print(sys.argv)
     name = sys.argv[1] if len(sys.argv) > 1 else "helmholtz"
-    use_tvh = bool(sys.argv[2]) if len(sys.argv) > 2 else True
-    tvh_lazy = bool(sys.argv[3]) if len(sys.argv) > 3 else True
-    cuts = bool(sys.argv[4]) if len(sys.argv) > 4 else True
-    early_termination = bool(sys.argv[5]) if len(sys.argv) > 5 else False
-    heuristic_ini = bool(sys.argv[6]) if len(sys.argv) > 6 else False
+    use_tvh = bool(int(sys.argv[2])) if len(sys.argv) > 2 else True
+    tvh_lazy = bool(int(sys.argv[3])) if len(sys.argv) > 3 else True
+    cuts = bool(int(sys.argv[4])) if len(sys.argv) > 4 else True
+    early_termination = bool(int(sys.argv[5])) if len(sys.argv) > 5 else False
+    heuristic_ini = bool(int(sys.argv[6])) if len(sys.argv) > 6 else False
     heuristic_ini_reg = float(sys.argv[7]) if len(sys.argv) > 7 else 1e-2
-    save_ctrls = bool(sys.argv[8]) if len(sys.argv) > 8 else False
+    save_ctrls = bool(int(sys.argv[8])) if len(sys.argv) > 8 else False
     max_iter = int(sys.argv[9]) if len(sys.argv) > 9 else 20
     run_holistic(
         name=name,
