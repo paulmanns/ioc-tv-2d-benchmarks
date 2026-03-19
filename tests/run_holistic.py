@@ -22,7 +22,8 @@ def run_holistic(
         early_termination=True,
         heuristic_ini=False,
         heuristic_ini_reg=1e-2,
-        save_ctrls=False
+        save_ctrls=False,
+        max_iter=20,
     ):
     np.random.seed(25092025)
     dir_prefix = "%s_%d_%d_%d_%d_%d" % (
@@ -56,7 +57,7 @@ def run_holistic(
         opt.alpha_normalized,
         opt.w_cell_volumes.min(),
         opt.w_max_l1_difference,
-        max_iter=10,
+        max_iter=max_iter,
         dir_prefix=dir_prefix
     )
 
