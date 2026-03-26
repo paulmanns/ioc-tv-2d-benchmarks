@@ -52,9 +52,10 @@ class TRS:
 
         # Constants for control flow of subproblem solver.
         self.TVH_VIOLATION_TOL = 1e-5
-        self.SMALL_DELTA_THRESHOLD = 8 * vol_vec.min()        
-        self.MIN_TIME = 10
-        self.MAX_TIME_FOR_LARGE_DELTA = 1200
+        self.ET_EPS_NUM = 1e-7
+        self.ET_DELTA_THRESHOLD = 8 * vol_vec.min()        
+        self.ET_MIN_TIME = 10
+        self.ET_MAX_TIME_FOR_LARGE_DELTA = 1200
         self.MIP_GAP = 1e-4
 
         # Create subproblem Gurobi model.
@@ -245,30 +246,26 @@ class TRS:
     
     def incb_early_termination_handler(self, model, where):
         if where == grb.GRB.Callback.MIP \
-            and time.time() - self.start_time >= self.MIN_TIME:
-            if self._Delta > self.SMALL_DELTA_THRESHOLD:
-                objbst = model.cbGet(grb.GRB.Callback.MIP_OBJBST)
-                objbnd = model.cbGet(grb.GRB.Callback.MIP_OBJBND)
-                pred_bst = -(objbst - self._reg_offset)
-                pred_bnd = -(objbnd - self._reg_offset)   
+            and time.time() - self.start_time >= self.ET_MIN_TIME:
+            objbst = model.cbGet(grb.GRB.Callback.MIP_OBJBST)
+            objbnd = model.cbGet(grb.GRB.Callback.MIP_OBJBND)
+            pred_bst = -(objbst - self._reg_offset)
+            pred_bnd = -(objbnd - self._reg_offset)   
+            if self._Delta > self.ET_DELTA_THRESHOLD:
                 if pred_bst < 0:
                     self._logger.info("Delta large: %.4e >= 0.5 * %.4e ?" 
                                     % (pred_bst, pred_bnd))
-                if pred_bst >= 0.5*pred_bnd and pred_bnd > 1e-7:
+                if pred_bst >= 0.5*pred_bnd and pred_bnd > self.ET_EPS_NUM:
                     model.terminate()   
                 elif time.time() - self.start_time \
-                    >= self.MAX_TIME_FOR_LARGE_DELTA:
-                    if pred_bst > 1e-7:
+                    >= self.ET_MAX_TIME_FOR_LARGE_DELTA:
+                    if pred_bst > self.ET_EPS_NUM:
                         model.terminate()
             else:
-                objbst = model.cbGet(grb.GRB.Callback.MIP_OBJBST)
-                objbnd = model.cbGet(grb.GRB.Callback.MIP_OBJBND)     
-                pred_bst = -(objbst - self._reg_offset)
-                pred_bnd = -(objbnd - self._reg_offset)
                 if pred_bst < 0:                
                     self._logger.info("Delta small: %.4e >= 0.5 * %.4e ?" 
                                     % (pred_bst, pred_bnd))
-                if pred_bst >= 0.5*pred_bnd and pred_bnd > 1e-7:
+                if pred_bst >= 0.5*pred_bnd and pred_bnd > self.ET_EPS_NUM:
                     model.terminate()
 
     def incb_rounded_solution(self, model, where):
@@ -322,9 +319,6 @@ class TRS:
                     model.cbSetSolution(self._V_bnd, V_bnd_ceil)                    
                 model.cbUseSolution()
             self._compute_rounded_initialization = False
-            print("HERE",
-                  capacity_ceil <= self._vol_scal * self._Delta,
-                  capacity_floor <= self._vol_scal * self._Delta)
 
     def tve_cb(self, model, where):
         if model._activecuts:
@@ -333,7 +327,12 @@ class TRS:
         if self._early_termination:
             self.incb_early_termination_handler(model, where)
 
-    def tvh_cb(self, model, where):
+    def tvh_outer_cb(self, model, where):
+        if model._activecuts:
+            self.incb_fullyconnected_cuttingplanes(model, where)
+            self.incb_boxcuttingplanes(model, where)
+
+    def tvh_lazy_cb(self, model, where):
         if model._activecuts:
             self.incb_fullyconnected_cuttingplanes(model, where)
             self.incb_boxcuttingplanes(model, where)
@@ -670,7 +669,7 @@ class TRS:
             if self._tvh_lazy:
                 self.start_time = time.time()
                 self._ilp.Params.LazyConstraints = 1
-                self._ilp.optimize(self.tvh_cb)
+                self._ilp.optimize(self.tvh_lazy_cb)
                 self.end_time = time.time()
             else:
                 self.start_time = time.time()
@@ -683,7 +682,7 @@ class TRS:
                             Mdivphi[self._dof_indices] @ self._d \
                             <= self._V_int - Mdivphi @ self._w_vec
                         )
-                    self._ilp.optimize(self.tve_cb)
+                    self._ilp.optimize(self.tvh_outer_cb)
                     wtrial_vec = np.rint(self._w_vec)
                     wtrial_vec[self._dof_indices] += self._d.x
                     T_ = self._V_int.x + self._V_bnd.x
@@ -703,6 +702,21 @@ class TRS:
                         gap /= T_
                     tvh_ctr_ += 1
 
+                    if time.time() - self.start_time >= self.ET_MIN_TIME \
+                        and gap > self.TVH_VIOLATION_TOL \
+                        and self._early_termination:
+                        pred_bst = -(self._c_vec @ (wtrial_vec - self._w_vec) + tvh_ - self._reg_offset)
+                        pred_bnd = -(self._ilp.ObjBound - self._reg_offset)
+                        if pred_bst < 0:
+                            self._logger.info("Delta large: %.4e >= 0.5 * %.4e ?" 
+                                            % (pred_bst, pred_bnd))
+                        if self._Delta > self.ET_DELTA_THRESHOLD:
+                            if (pred_bst >= 0.5*pred_bnd and pred_bnd > self.ET_EPS_NUM) \
+                                or (time.time() - self.start_time >= self.ET_MAX_TIME_FOR_LARGE_DELTA \
+                                    and pred_bst > self.ET_EPS_NUM):
+                                break
+                        elif pred_bst >= 0.5*pred_bnd and pred_bnd > self.ET_EPS_NUM:
+                            break
                 self.end_time = time.time()
         else:
             self.start_time = time.time()          
