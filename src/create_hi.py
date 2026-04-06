@@ -14,4 +14,4 @@ def compute_w0_heuristic(opt_, heuristic_ini_reg_, w0_, dir_prefix_):
         rdrsmooth=tvs_.rdrsmooth,
         wlim=opt_._wlim,
     )
-    w0_heuristic = hi.solve_smooth_relaxation(w0_)
+    return hi.solve_smooth_relaxation(w0_)
