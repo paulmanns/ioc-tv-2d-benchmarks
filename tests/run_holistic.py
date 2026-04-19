@@ -38,9 +38,9 @@ def run_holistic(
     opt = get_optlib(name).Opt(dir_prefix=dir_prefix, use_tvh=use_tvh)
     w0 = np.zeros((opt.nw,))
     create_trs_ = partial(create_trs.create_trs,
-        opt_=opt,
-        cuts_=cuts,
-        early_termination_=early_termination,
+        opt=opt,
+        cuts=cuts,
+        early_termination=early_termination,
         tvh_lazy=tvh_lazy
     )
     slip_ = slip.SLIP(

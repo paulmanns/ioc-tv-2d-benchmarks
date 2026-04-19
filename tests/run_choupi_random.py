@@ -17,7 +17,7 @@ def save_wu(w_vec, fn, opt_):
 
 def run_choupi_random(cuts_=False,                  
     npx=4, npy=4, overlapx=0.125, overlapy=0.125,
-    early_termination_=False,
+    early_termination=False,
     heuristic_ini_=False, #add
     save_ctrls_=False
     ):
@@ -43,7 +43,7 @@ def run_choupi_random(cuts_=False,
         assert npatches == w_max_l1_differences.size
 
         create_trs_ = partial(trs.create_trs,
-            opt_=opt_, cuts_=cuts_, early_termination_=early_termination_)
+            opt=opt_, cuts=cuts_, early_termination=early_termination)
         slip_ = slip.RandomPatchSLIP(
             create_trs_,
             npatches,
