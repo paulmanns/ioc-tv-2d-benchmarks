@@ -44,6 +44,8 @@ class LPRelax:
         # Create subproblem Gurobi model.
         self.setup_lp()
 
+        self._logger.info("Flag cuts (set to %d) not used so far but passed for future compatibility." % cuts)
+
     def _setup_logging(self, log_dir_prefix, log_level):
         path = Path.cwd() / log_dir_prefix
         path.mkdir(parents=True, exist_ok=True)
@@ -146,9 +148,6 @@ class LPRelax:
             self._lp.addConstr(
                 grb.quicksum(self._tv_bnd_slack) <= self.V_bnd
             )
-
-        if self._cuts:
-            self._logger.info("_cuts==True but feature not implemented yet.")
     
     def update_radius(self, Delta):
         self._Delta = Delta
@@ -182,6 +181,4 @@ class LPRelax:
         d[self._dof_indices] = self._d.x
         return obj, d
     
-#TODO: scaling
-#TODO: add cuts
 

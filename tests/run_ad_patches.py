@@ -14,7 +14,7 @@ import src.utility as utility
 
 def run_ad_patches(cuts_=False, 
                    npx=4, npy=4, overlapx=0.125, overlapy=0.125,
-                   early_termination_=False,
+                   early_termination=False,
                    heuristic_ini_=False, #add
                    save_ctrls_=False):
     for use_tvh in [False, True]:
@@ -41,7 +41,7 @@ def run_ad_patches(cuts_=False,
         create_trs_ = partial(trs.create_trs,
             opt_=opt_,
             cuts_=cuts_,
-            early_termination_=early_termination_)
+            early_termination=early_termination)
         slip_ = slip.PatchSLIP(
             create_trs_,
             npatches,

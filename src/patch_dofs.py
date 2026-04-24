@@ -82,6 +82,10 @@ class RectanglePatchHandler:
     def dof_subset_mat(self):
         return self._create_dof_subset_mat()
     
+    @cached_property
+    def npatches(self):
+        return self._npx * self._npy
+
     def w_max_l1_differences(self, wlim, w_cell_volumes):
         # This method only works for DG0 ansatz functions.
         w_max_l1_differences_ = np.zeros((self._npx, self._npy))
@@ -106,8 +110,8 @@ class LPRelaxPatchHandler:
         self._wmax = wmax
         self._d_lp_relax = d_lp_relax
         self._dir_prefix = dir_prefix
-        self._log_level = log_level   
-        self._setup_logging(dir_prefix, log_level)        
+        self._log_level = log_level        
+        self._setup_logging(dir_prefix, log_level)     
 
     def _setup_logging(self, log_dir_prefix, log_level):
         path = Path.cwd() / log_dir_prefix
