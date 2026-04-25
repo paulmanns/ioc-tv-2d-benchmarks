@@ -90,7 +90,7 @@ class RectanglePatchHandler:
         # This method only works for DG0 ansatz functions.
         w_max_l1_differences_ = np.zeros((self._npx, self._npy))
         for ix in range(self._npx):
-            for iy in range(self._npx):
+            for iy in range(self._npy):
                 w_max_l1_differences_[ix, iy] = np.sum(
                     (np.max(wlim) - np.min(wlim)) \
                     * w_cell_volumes[self.dof_subset_mat[ix][iy]])
