@@ -46,7 +46,7 @@ class TRS:
         self._compute_rounded_initialization = True
 
         assert ((wmin <= w_vec) & (w_vec <= wmax)).all()
-        assert np.rint(self._w_vec) == self._w_vec
+        assert (np.rint(self._w_vec) == self._w_vec).all()
 
         # Setup logging.
         self._setup_logging(dir_prefix, log_level)
@@ -249,14 +249,12 @@ class TRS:
                         myzetadic[(val2,val1)] = self._tv_int_slack[i]
                         zetafactor[(val2,val1)] = abs(csrmatrix.data[coord-2])
             
-            self._ilp._d = [self._d[sqrtoog[i]].item()  for i in range(n*m)]
-            self._ilp._dslack = [self._d_slack[sqrtoog[i]].item()  for i in range(n*m)]
-            self._ilp._w = [myw[sqrtoog[i]] for i in range(len(myw))]
+            self._ilp._d = [self._d[bnd_rect_dofidx22didx[i]].item()  for i in range(n*m)]
+            self._ilp._dslack = [self._d_slack[bnd_rect_dofidx22didx[i]].item()  for i in range(n*m)]
+            self._ilp._w = [myw[bnd_rect_dofidx22didx[i]] for i in range(len(myw))]
             self._ilp._myzetadic = myzetadic
             self._ilp._zetafactor = zetafactor
             self._ilp._Delta = self._Delta *self._vol_scal
-            self._ilp._wmin = self._wmin
-            self._ilp._wmax = self._wmax
             self._cuts_nx = nx
             self._cuts_ny = ny
             self._ilp._mycounterfull =0
