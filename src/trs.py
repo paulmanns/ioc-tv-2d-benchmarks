@@ -58,6 +58,10 @@ class TRS:
         self.ET_MIN_TIME = 10
         self.ET_MAX_TIME_FOR_LARGE_DELTA = 1200
         self.MIP_GAP = 1e-4
+        self.FCCB_MAX_CALLS = 500
+        self.FCCB_MAX_CUTS_APPLIED = 10
+        self.BBCB_MAX_CALLS = 500
+        self.BBCB_MAX_CUTS_APPLIED = 10
 
         # Create subproblem Gurobi model.
         self.setup_ilp()
@@ -202,30 +206,31 @@ class TRS:
             bnd_rect_2didx2dof = bnd_rect_dofs[bnd_rect_2didx2dofidx]
             
 
-            mylist= [[round(10000000*self._tve._dof2ctr[self._dof_indices[i]][0]), round(10000000*self._tve._dof2ctr[self._dof_indices[i]][1]), i] for i in range(len(self._dof_indices))]  #not ideal change?
             myw = [self._w_vec[self._dof_indices[i]] for i in range(self._dof_indices.size)]
-            mylist.sort(key=lambda i: (i[0], i[1]))
-            n=0
-            while (mylist[0][0] == mylist[n][0]):
-                n+=1
-            m = round(self._dof_indices.size/n)
+
+            # mylist= [[round(10000000*self._tve._dof2ctr[self._dof_indices[i]][0]), round(10000000*self._tve._dof2ctr[self._dof_indices[i]][1]), i] for i in range(len(self._dof_indices))]  #not ideal change?
+            # mylist.sort(key=lambda i: (i[0], i[1]))
+            # n=0
+            # while (mylist[0][0] == mylist[n][0]):
+            #     n+=1
+            # m = round(self._dof_indices.size/n)
             
-            print("nx = %d, ny = %d, n = %d, m = %d" % (nx, ny, m, n))
-            assert nx == m
-            assert ny == n
+            # print("nx = %d, ny = %d, n = %d, m = %d" % (nx, ny, m, n))
+            # assert nx == m
+            # assert ny == n
 
 
-            sqrtoog={}
-            ogtosqr={}
-            for i in range(len(mylist)):
-                sqrtoog[i]=mylist[i][2]
-                ogtosqr[mylist[i][2]] = i
+            # sqrtoog={}
+            # ogtosqr={}
+            # for i in range(len(mylist)):
+            #     sqrtoog[i]=mylist[i][2]
+            #     ogtosqr[mylist[i][2]] = i
 
 
-            assert np.allclose(np.array([ogtosqr[i] for i in range(len(mylist))]),
-                        bnd_rect_dofidx22didx)
-            assert np.allclose(np.array([sqrtoog[i] for i in range(nx*ny)]),
-                        bnd_rect_2didx2dofidx)
+            # assert np.allclose(np.array([ogtosqr[i] for i in range(len(mylist))]),
+            #             bnd_rect_dofidx22didx)
+            # assert np.allclose(np.array([sqrtoog[i] for i in range(nx*ny)]),
+            #             bnd_rect_2didx2dofidx)
             
             myzetadic={}
             zetafactor={}
@@ -240,8 +245,8 @@ class TRS:
                 if (counter ==2):
                     entry1= index[1][coord-2]
                     entry2 = index[1][coord-1] 
-                    val1 = ogtosqr[entry1]
-                    val2 = ogtosqr[entry2]
+                    val1 = bnd_rect_dofidx22didx[entry1]
+                    val2 = bnd_rect_dofidx22didx[entry2]
                     if val1< val2:
                         myzetadic[(val1,val2)] = self._tv_int_slack[i]
                         zetafactor[(val1,val2)] = abs(csrmatrix.data[coord-2])
@@ -249,23 +254,20 @@ class TRS:
                         myzetadic[(val2,val1)] = self._tv_int_slack[i]
                         zetafactor[(val2,val1)] = abs(csrmatrix.data[coord-2])
             
-            self._ilp._d = [self._d[bnd_rect_2didx2dofidx[i]].item()  for i in range(n*m)]
-            self._ilp._dslack = [self._d_slack[bnd_rect_2didx2dofidx[i]].item()  for i in range(n*m)]
+            self._ilp._d = [self._d[bnd_rect_2didx2dofidx[i]].item()  for i in range(nx*ny)]
+            self._ilp._dslack = [self._d_slack[bnd_rect_2didx2dofidx[i]].item()  for i in range(nx*ny)]
             self._ilp._w = [myw[bnd_rect_2didx2dofidx[i]] for i in range(len(myw))]
             self._ilp._myzetadic = myzetadic
             self._ilp._zetafactor = zetafactor
             self._ilp._Delta = self._Delta *self._vol_scal
-            self._ilp._wmin = self._wmin
-            self._ilp._wmax = self._wmax
             self._cuts_nx = nx
             self._cuts_ny = ny
-            self._ilp._mycounterfull =0
-            self._ilp._mycounterbox =0
-            self._ilp._callcounterbox=0
-            self._ilp._callcounterfull=0
+            self._ctr_fccb_cuts_applied =0
+            self._mycounterbox = 0
+            self._callcounterbox = 0
+            self._ctr_fccb_calls = 0
 
                             
-    
     def update_radius(self, Delta):
         self._Delta = Delta
         self._ilp._Delta = Delta * self._ilp._scaledelta
@@ -371,10 +373,15 @@ class TRS:
             self.incb_early_termination_handler(model, where)
 
     def incb_fullyconnected_cuttingplanes(self, model, where):
-        if where == grb.GRB.Callback.MIPNODE and model.cbGet(grb.GRB.Callback.MIPNODE_STATUS)==grb.GRB.OPTIMAL:
-            model._callcounterfull+=1
+        if where == grb.GRB.Callback.MIPNODE \
+                and model.cbGet(grb.GRB.Callback.MIPNODE_STATUS) == grb.GRB.OPTIMAL:
+            self._ctr_fccb_calls += 1
 
-        if where == grb.GRB.Callback.MIPNODE and model.cbGet(grb.GRB.Callback.MIPNODE_STATUS)==grb.GRB.OPTIMAL and model._mycounterfull<10 and model._callcounterfull%(10+5*model._mycounterfull)==1 and model._callcounterfull<500:
+        if where == grb.GRB.Callback.MIPNODE \
+                and model.cbGet(grb.GRB.Callback.MIPNODE_STATUS) == grb.GRB.OPTIMAL \
+                and self._ctr_fccb_cuts_applied < self.FCCB_MAX_CUTS_APPLIED \
+                and self._ctr_fccb_calls % (10+5*self._ctr_fccb_cuts_applied) == 1 \
+                and self._ctr_fccb_calls < self.FCCB_MAX_CALLS:
             m = self._cuts_nx
             n = self._cuts_ny
             w= model._w
@@ -478,13 +485,19 @@ class TRS:
                         - grb.quicksum(factor2 * model._dslack[i] for i in usescap if i in dslackset) 
                         - grb.quicksum(factor2 * dsign[i]*d[i] for i in usescap if i in dset) 
                         + factor2*(Delta-remcap))
-                    model._mycounterfull+=1
+                    self._ctr_fccb_cuts_applied+=1
    
         
     def incb_boxcuttingplanes(self, model, where):
-        if where == grb.GRB.Callback.MIPNODE and model.cbGet(grb.GRB.Callback.MIPNODE_STATUS)==grb.GRB.OPTIMAL:
-            model._callcounterbox+=1
-        if where == grb.GRB.Callback.MIPNODE and model.cbGet(grb.GRB.Callback.MIPNODE_STATUS)==grb.GRB.OPTIMAL and model._mycounterbox<10 and model._callcounterbox%(10+5*model._mycounterbox)==1 and model._callcounterbox<500:
+        if where == grb.GRB.Callback.MIPNODE \
+                and model.cbGet(grb.GRB.Callback.MIPNODE_STATUS) == grb.GRB.OPTIMAL:
+            self._callcounterbox += 1
+
+        if where == grb.GRB.Callback.MIPNODE \
+                and model.cbGet(grb.GRB.Callback.MIPNODE_STATUS) == grb.GRB.OPTIMAL \
+                and self._mycounterbox < self.BBCB_MAX_CUTS_APPLIED \
+                and self._callcounterbox % (10+5*self._mycounterbox) == 1 \
+                and self._callcounterbox < self.BBCB_MAX_CALLS:
             m = self._cuts_nx
             n = self._cuts_ny
             w= model._w
@@ -599,7 +612,7 @@ class TRS:
                 # lhs: first term is the amount of jumps created if a given amount of capacity is spent (once if we can apply it only to delta and once if we can apply it on d), second term is the offset to tackle changes larger than a given integer (e.g change is 2.5 everywhere, then then capoffset is the size of the component (only parts with w[i]==takenval) times the integer 2)
                 # rhs: first term are the jumps (factor before is due to the definition of the zeta), second and third term are the big M terms which ensure that no integer point is cut off if less capacity is spend on nodes in usescap
                 model.cbCut(grb.quicksum(factor * model._dslack[i] for i in gridnodes if w[i] ==takenval and i in dslackset) + grb.quicksum(factor * dsign[i]*d[i] for i in gridnodes if w[i] ==takenval and i in dset) - factor* capoffset <= grb.quicksum((1.0/zetafactor[key])* myzetadic[key] for key in mykeys) + (factor+2)* (Delta-remcap) - (factor+2)*  grb.quicksum( model._dslack[i] for i in usescap if i in dslackset) - (factor+2)*  grb.quicksum( dsign[i]* d[i] for i in usescap if i in dset))
-                model._mycounterbox+=1
+                self._mycounterbox+=1
                 
 
     def incb_tvh_lazyconstraints(self, model, where):
@@ -690,10 +703,10 @@ class TRS:
         self._reg_offset = reg_offset
         
         if self._cuts:
-            self._ilp._mycounterfull =0
-            self._ilp._mycounterbox =0
-            self._ilp._callcounterbox=0
-            self._ilp._callcounterfull=0
+            self._ctr_fccb_cuts_applied = 0
+            self._mycounterbox = 0
+            self._callcounterbox = 0
+            self._ctr_fccb_calls = 0
         if self._tvh is not None:
             if self._tvh_lazy:
                 self.start_time = time.time()
