@@ -408,7 +408,7 @@ class TRS:
                             remcap-= abs(myd[i])
                 if conti: # if fractional append them to nodes and the wjnodes list
                     nodes.append(i)
-                    for j in range(self._wmin, self._wmax + 1):
+                    for j in range(np.int32(self._wmin), np.int32(self._wmax) + 1):
                         if w[i]>=j-0.000001 and w[i]<=j+0.000001:
                             wjnodes[j].append(i)
 
