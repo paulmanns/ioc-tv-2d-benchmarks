@@ -46,6 +46,7 @@ class TRS:
         self._compute_rounded_initialization = True
 
         assert ((wmin <= w_vec) & (w_vec <= wmax)).all()
+        assert np.rint(self._w_vec) == self._w_vec
 
         # Setup logging.
         self._setup_logging(dir_prefix, log_level)
@@ -379,11 +380,8 @@ class TRS:
             w= model._w
             zetafactor= model._zetafactor
             d=model._d
-            
-            wmin = round(self._wmin)
-            wmax = round(self._wmax)
 
-            print(type(self._wmin), type(self._wmax), type(wmin), type(wmax))
+
             Delta= round(model._Delta)
             myzetadic=model._myzetadic
                        
@@ -395,11 +393,9 @@ class TRS:
             usescap = [] #nodes outside of frac component using capacity to the fullest (if not to bound then capacity is assumed to be used inside frac component)
             wjnodes = [[] for i in range(np.int32(self._wmax - self._wmin + 1))] #nodes with value j in frac comp
 
-            print(type(w))
-
             for i in range(n*m):
                 conti =True
-                for j in range(np.int32(self._wmin), np.int32(self._wmax) + 1):
+                for j in np.arange(self._wmin, self._wmax + 1):
                     if abs(w[i] + myd[i] - j) < 0.0000001:
                         conti = False
                         maxdist = max(w[i], self._wmax - w[i])
@@ -408,14 +404,14 @@ class TRS:
                             remcap-= abs(myd[i])
                 if conti: # if fractional append them to nodes and the wjnodes list
                     nodes.append(i)
-                    for j in range(np.int32(self._wmin), np.int32(self._wmax) + 1):
+                    for j in np.arange(self._wmin, self._wmax + 1):
                         if w[i]>=j-0.000001 and w[i]<=j+0.000001:
-                            wjnodes[j].append(i)
+                            wjnodes[np.int32(j)].append(i)
 
             #determine which previous entry we choose, only work on the largest connected component of this value         
             longest=0        
             biggestlist=[]   
-            for i in range(self._wmin, self._wmax + 1):
+            for i in np.arange(self._wmin, self._wmax + 1).astype(np.int32):
                 if len(wjnodes[i]) > longest:
                     longest = len(wjnodes[i])
                     biggestlist = wjnodes[i]   
