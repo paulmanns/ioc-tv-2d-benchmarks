@@ -171,6 +171,20 @@ class TRS:
         self._ilp._activecuts = self._cuts
         
         if self._cuts:
+            # The following assumes an underlying uniform, rectangular grid
+            # provided by tve.
+            hx = (np.max(self._tve._xlim) - np.min(self._tve._xlim)) / self._tve._nx
+            hy = (np.max(self._tve._ylim) - np.min(self._tve._ylim)) / self._tve._ny
+            
+            xmin = np.min(self._tve._dof2ctr[self._dof_indices, 0])
+            xmax = np.max(self._tve._dof2ctr[self._dof_indices, 0])
+
+            ymin = np.min(self._tve._dof2ctr[self._dof_indices, 1])
+            ymax = np.max(self._tve._dof2ctr[self._dof_indices, 1])
+
+            nx = np.rint(1 + (xmax - xmin) / hx).astype(np.int32)
+            ny = np.rint(1 + (ymax - ymin) / hy).astype(np.int32)
+
             mylist= [[round(10000000*self._tve._dof2ctr[self._dof_indices[i]][0]), round(10000000*self._tve._dof2ctr[self._dof_indices[i]][1]), i] for i in range(len(self._dof_indices))]  #not ideal change?
             myw = [self._w_vec[self._dof_indices[i]] for i in range(self._dof_indices.size)]
             mylist.sort(key=lambda i: (i[0], i[1]))
@@ -183,57 +197,47 @@ class TRS:
             for i in range(len(mylist)):
                 sqrtoog[i]=mylist[i][2]
                 ogtosqr[mylist[i][2]] = i
-                
+
+            nx = n
+            ny = m               
             
-            if self._cuts:
-                myzetadic={}
-                zetafactor={}
-                index = self._tve._ido_csr[:, self._dof_indices].nonzero()
-                coord = 0
-                csrmatrix = self._tve._ido_csr[:, self._dof_indices]
-                for i in range(csrmatrix.shape[0]):
-                    counter=0
-                    while (coord< len(index[0]) and index[0][coord] <= i):
-                        coord +=1
-                        counter +=1
-                    if (counter ==2):
-                        entry1= index[1][coord-2]
-                        entry2 = index[1][coord-1] 
-                        val1 = ogtosqr[entry1]
-                        val2 = ogtosqr[entry2]
-                        if val1< val2:
-                            myzetadic[(val1,val2)] = self._tv_int_slack[i]
-                            zetafactor[(val1,val2)] = abs(csrmatrix.data[coord-2])
-                        else:
-                            myzetadic[(val2,val1)] = self._tv_int_slack[i]
-                            zetafactor[(val2,val1)] = abs(csrmatrix.data[coord-2])
+            myzetadic={}
+            zetafactor={}
+            index = self._tve._ido_csr[:, self._dof_indices].nonzero()
+            coord = 0
+            csrmatrix = self._tve._ido_csr[:, self._dof_indices]
+            for i in range(csrmatrix.shape[0]):
+                counter=0
+                while (coord< len(index[0]) and index[0][coord] <= i):
+                    coord +=1
+                    counter +=1
+                if (counter ==2):
+                    entry1= index[1][coord-2]
+                    entry2 = index[1][coord-1] 
+                    val1 = ogtosqr[entry1]
+                    val2 = ogtosqr[entry2]
+                    if val1< val2:
+                        myzetadic[(val1,val2)] = self._tv_int_slack[i]
+                        zetafactor[(val1,val2)] = abs(csrmatrix.data[coord-2])
+                    else:
+                        myzetadic[(val2,val1)] = self._tv_int_slack[i]
+                        zetafactor[(val2,val1)] = abs(csrmatrix.data[coord-2])
             
             self._ilp._d = [self._d[sqrtoog[i]].item()  for i in range(n*m)]
-            if self._cuts:
-                self._ilp._dslack = [self._d_slack[sqrtoog[i]].item()  for i in range(n*m)]
-                self._ilp._w = [myw[sqrtoog[i]] for i in range(len(myw))]
-                self._ilp._myzetadic = myzetadic
-                self._ilp._zetafactor = zetafactor
-                self._ilp._Delta = self._Delta *self._vol_scal
-                self._ilp._wmin = self._wmin
-                self._ilp._wmax = self._wmax
-                self._ilp._n = n
-                self._ilp._m = m
-                self._ilp._mycounterfull =0
-                self._ilp._mycounterbox =0
-                self._ilp._callcounterbox=0
-                self._ilp._callcounterfull=0
+            self._ilp._dslack = [self._d_slack[sqrtoog[i]].item()  for i in range(n*m)]
+            self._ilp._w = [myw[sqrtoog[i]] for i in range(len(myw))]
+            self._ilp._myzetadic = myzetadic
+            self._ilp._zetafactor = zetafactor
+            self._ilp._Delta = self._Delta *self._vol_scal
+            self._ilp._wmin = self._wmin
+            self._ilp._wmax = self._wmax
+            self._cuts_nx = nx
+            self._cuts_ny = ny
+            self._ilp._mycounterfull =0
+            self._ilp._mycounterbox =0
+            self._ilp._callcounterbox=0
+            self._ilp._callcounterfull=0
 
-            #if self._branch:
-            if -1>0:
-                for i in range(self._ilp._n):
-                    for j in range(self._ilp._m):
-                        branchprio = 0
-                        if (i % 2) == 0: 
-                            branchprio+=50
-                        if (j % 2) == 0:
-                            branchprio+=50
-                        self._ilp._d[i*self._ilp._m+j].setAttr("BranchPriority",branchprio)
                             
     
     def update_radius(self, Delta):
@@ -345,8 +349,8 @@ class TRS:
             model._callcounterfull+=1
 
         if where == grb.GRB.Callback.MIPNODE and model.cbGet(grb.GRB.Callback.MIPNODE_STATUS)==grb.GRB.OPTIMAL and model._mycounterfull<10 and model._callcounterfull%(10+5*model._mycounterfull)==1 and model._callcounterfull<500:
-            n=model._n
-            m=model._m
+            n = self._cuts_nx
+            m = self._cuts_ny
             w= model._w
             zetafactor= model._zetafactor
             d=model._d
@@ -455,8 +459,8 @@ class TRS:
         if where == grb.GRB.Callback.MIPNODE and model.cbGet(grb.GRB.Callback.MIPNODE_STATUS)==grb.GRB.OPTIMAL:
             model._callcounterbox+=1
         if where == grb.GRB.Callback.MIPNODE and model.cbGet(grb.GRB.Callback.MIPNODE_STATUS)==grb.GRB.OPTIMAL and model._mycounterbox<10 and model._callcounterbox%(10+5*model._mycounterbox)==1 and model._callcounterbox<500:
-            n=model._n
-            m=model._m
+            n = self._cuts_nx
+            m = self._cuts_ny
             w= model._w
             zetafactor= model._zetafactor
             d=model._d
