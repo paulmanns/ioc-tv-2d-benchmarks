@@ -225,7 +225,7 @@ class TRS:
             assert np.allclose(np.array([ogtosqr[i] for i in range(len(mylist))]),
                         bnd_rect_dofidx22didx)
             assert np.allclose(np.array([sqrtoog[i] for i in range(nx*ny)]),
-                        np.argsort(bnd_rect_dofidx22didx))
+                        bnd_rect_2didx2dofidx)
             
             myzetadic={}
             zetafactor={}
@@ -249,12 +249,14 @@ class TRS:
                         myzetadic[(val2,val1)] = self._tv_int_slack[i]
                         zetafactor[(val2,val1)] = abs(csrmatrix.data[coord-2])
             
-            self._ilp._d = [self._d[bnd_rect_dofidx22didx[i]].item()  for i in range(n*m)]
-            self._ilp._dslack = [self._d_slack[bnd_rect_dofidx22didx[i]].item()  for i in range(n*m)]
-            self._ilp._w = [myw[bnd_rect_dofidx22didx[i]] for i in range(len(myw))]
+            self._ilp._d = [self._d[bnd_rect_2didx2dofidx[i]].item()  for i in range(n*m)]
+            self._ilp._dslack = [self._d_slack[bnd_rect_2didx2dofidx[i]].item()  for i in range(n*m)]
+            self._ilp._w = [myw[bnd_rect_2didx2dofidx[i]] for i in range(len(myw))]
             self._ilp._myzetadic = myzetadic
             self._ilp._zetafactor = zetafactor
             self._ilp._Delta = self._Delta *self._vol_scal
+            self._ilp._wmin = self._wmin
+            self._ilp._wmax = self._wmax
             self._cuts_nx = nx
             self._cuts_ny = ny
             self._ilp._mycounterfull =0
@@ -501,18 +503,18 @@ class TRS:
 
             remcap = Delta 
             usescap = []
-            wjnodes = [[] for i in range(wmax-wmin+1)]
+            wjnodes = [[] for i in np.arange(self._wmax - self._wmin + 1)]
             for i in range(n*m):
                 conti =True
-                for j in range(wmin,wmax+1):
+                for j in np.arange(self._wmin, self._wmax + 1):
                     if abs(w[i]+myd[i]-j)<0.0000001:
                         conti = False
                         maxdist = max(w[i], wmax -w[i])
                 if conti:
-                    for j in range(wmin,wmax+1):
+                    for j in np.arange(self._wmin, self._wmax + 1):
                         if w[i]>=j-0.000001 and w[i]<=j+0.000001:
                             nodes.append(i)
-                            wjnodes[j].append(i)
+                            wjnodes[np.int32(j)].append(i)
             left=n
             right=0
             bot=m
@@ -545,7 +547,7 @@ class TRS:
                 #remove capacity spend outside fractional component from remcap if x[i] has minimal or maximal control value
                 for i in range(n*m):
                     if i not in gridnodes:
-                        maxdist = max(w[i]-wmin, wmax -w[i])
+                        maxdist = max(w[i] - self._wmin, self._wmax - w[i])
                         if round(abs(myd[i]) -maxdist) == 0:
                             usescap.append(i)
                             remcap-= round(abs(myd[i]))
@@ -580,14 +582,14 @@ class TRS:
                 dslackset = set()
                 dsign = [1 for i in range(len(w))]
                 for i in gridnodes:
-                    if w[i]==wmin or w[i]== wmax:
+                    if w[i] == self._wmin or w[i] == self._wmax:
                         dset.add(i)
                         if w[i]==wmax:
                             dsign[i] = -1
                     else:
                         dslackset.add(i)
                 for i in usescap:
-                    if w[i]==wmin or w[i]== wmax:
+                    if w[i] == self._wmin or w[i] == self._wmax:
                         dset.add(i)
                         if w[i]==wmax:
                             dsign[i] = -1
