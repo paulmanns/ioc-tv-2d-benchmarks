@@ -491,10 +491,6 @@ class TRS:
             zetafactor= model._zetafactor
             d=model._d
 
-
-            wmin = round(self._wmin)
-            wmax = round(self._wmax)
-
             Delta= round(model._Delta)
             myzetadic=model._myzetadic
             
@@ -509,7 +505,7 @@ class TRS:
                 for j in np.arange(self._wmin, self._wmax + 1):
                     if abs(w[i]+myd[i]-j)<0.0000001:
                         conti = False
-                        maxdist = max(w[i], wmax -w[i])
+                        maxdist = max(w[i], self._wmax - w[i])
                 if conti:
                     for j in np.arange(self._wmin, self._wmax + 1):
                         if w[i]>=j-0.000001 and w[i]<=j+0.000001:
@@ -529,19 +525,20 @@ class TRS:
             gridnodes=[]
             top=top+1
             right=right+1
-            counterlist = [0 for i in range(wmax-wmin+1)]
+            counterlist = [0 for i in np.arange(self._wmax - self._wmin + 1)]
             for i in range(bot,top):
                 for j in range(left,right):
                     gridnodes.append(i*n+j)
-                    for k in range(wmin,wmax+1):
+                    for k in np.arange(self._wmin, self._wmax + 1):
                         if w[i*n+j] == k:
-                            counterlist[k-wmin] +=1
+                            counterlist[np.int32(k - self._wmin)] +=1
 
-            if len(nodes)>0.25*len(gridnodes) and len(nodes)>1: # if fractional component is too small compared to grid, do not add cut
+            if len(nodes) > 0.25*len(gridnodes) \
+                and len(nodes) > 1: # if fractional component is too small compared to grid, do not add cut
                 complementcount=len(gridnodes)
-                for k in range(wmin,wmax+1):
-                    if complementcount> len(gridnodes)-counterlist[k-wmin]:
-                        complementcount = len(gridnodes)-counterlist[k-wmin]
+                for k in np.arange(self._wmin, self._wmax + 1):
+                    if complementcount> len(gridnodes) - counterlist[np.int32(k - self._wmin)]:
+                        complementcount = len(gridnodes) - counterlist[np.int32(k - self._wmin)]
                         takenval = k
 
                 #remove capacity spend outside fractional component from remcap if x[i] has minimal or maximal control value
@@ -584,14 +581,14 @@ class TRS:
                 for i in gridnodes:
                     if w[i] == self._wmin or w[i] == self._wmax:
                         dset.add(i)
-                        if w[i]==wmax:
+                        if w[i] == self._wmax:
                             dsign[i] = -1
                     else:
                         dslackset.add(i)
                 for i in usescap:
                     if w[i] == self._wmin or w[i] == self._wmax:
                         dset.add(i)
-                        if w[i]==wmax:
+                        if w[i] == self._wmax:
                             dsign[i] = -1
                     else:
                         dslackset.add(i)
