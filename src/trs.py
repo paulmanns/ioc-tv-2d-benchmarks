@@ -207,30 +207,6 @@ class TRS:
             
 
             myw = [self._w_vec[self._dof_indices[i]] for i in range(self._dof_indices.size)]
-
-            # mylist= [[round(10000000*self._tve._dof2ctr[self._dof_indices[i]][0]), round(10000000*self._tve._dof2ctr[self._dof_indices[i]][1]), i] for i in range(len(self._dof_indices))]  #not ideal change?
-            # mylist.sort(key=lambda i: (i[0], i[1]))
-            # n=0
-            # while (mylist[0][0] == mylist[n][0]):
-            #     n+=1
-            # m = round(self._dof_indices.size/n)
-            
-            # print("nx = %d, ny = %d, n = %d, m = %d" % (nx, ny, m, n))
-            # assert nx == m
-            # assert ny == n
-
-
-            # sqrtoog={}
-            # ogtosqr={}
-            # for i in range(len(mylist)):
-            #     sqrtoog[i]=mylist[i][2]
-            #     ogtosqr[mylist[i][2]] = i
-
-
-            # assert np.allclose(np.array([ogtosqr[i] for i in range(len(mylist))]),
-            #             bnd_rect_dofidx22didx)
-            # assert np.allclose(np.array([sqrtoog[i] for i in range(nx*ny)]),
-            #             bnd_rect_2didx2dofidx)
             
             myzetadic={}
             zetafactor={}
@@ -263,8 +239,8 @@ class TRS:
             self._cuts_nx = nx
             self._cuts_ny = ny
             self._ctr_fccb_cuts_applied =0
-            self._mycounterbox = 0
-            self._callcounterbox = 0
+            self._ctr_bbcb_cuts_applied = 0
+            self._ctr_bbcb_calls = 0
             self._ctr_fccb_calls = 0
 
                             
@@ -411,9 +387,7 @@ class TRS:
                             remcap-= abs(myd[i])
                 if conti: # if fractional append them to nodes and the wjnodes list
                     nodes.append(i)
-                    for j in np.arange(self._wmin, self._wmax + 1):
-                        if w[i]>=j-0.000001 and w[i]<=j+0.000001:
-                            wjnodes[np.int32(j)].append(i)
+                    wjnodes[np.int32(w[i])].append(i)
 
             #determine which previous entry we choose, only work on the largest connected component of this value         
             longest=0        
@@ -450,7 +424,7 @@ class TRS:
                 
                 if 0.1*len(newset)< actualcap and actualcap<0.9*len(newset):
                     a1 = max(0,actualcap * (len(newset)-actualcap))
-                    ell = min(len(newset),Delta-capoffset)  #Delta-capoffset
+                    ell = min(len(newset),Delta-capoffset)
                     factor = a1/actualcap
                     if ell-actualcap>0:
                         a2 = max(0, ell *(len(newset)-ell))
@@ -491,13 +465,13 @@ class TRS:
     def incb_boxcuttingplanes(self, model, where):
         if where == grb.GRB.Callback.MIPNODE \
                 and model.cbGet(grb.GRB.Callback.MIPNODE_STATUS) == grb.GRB.OPTIMAL:
-            self._callcounterbox += 1
+            self._ctr_bbcb_calls += 1
 
         if where == grb.GRB.Callback.MIPNODE \
                 and model.cbGet(grb.GRB.Callback.MIPNODE_STATUS) == grb.GRB.OPTIMAL \
-                and self._mycounterbox < self.BBCB_MAX_CUTS_APPLIED \
-                and self._callcounterbox % (10+5*self._mycounterbox) == 1 \
-                and self._callcounterbox < self.BBCB_MAX_CALLS:
+                and self._ctr_bbcb_cuts_applied < self.BBCB_MAX_CUTS_APPLIED \
+                and self._ctr_bbcb_calls % (10+5*self._ctr_bbcb_cuts_applied) == 1 \
+                and self._ctr_bbcb_calls < self.BBCB_MAX_CALLS:
             m = self._cuts_nx
             n = self._cuts_ny
             w= model._w
@@ -520,10 +494,12 @@ class TRS:
                         conti = False
                         maxdist = max(w[i], self._wmax - w[i])
                 if conti:
-                    for j in np.arange(self._wmin, self._wmax + 1):
-                        if w[i]>=j-0.000001 and w[i]<=j+0.000001:
-                            nodes.append(i)
-                            wjnodes[np.int32(j)].append(i)
+                    # for j in np.arange(self._wmin, self._wmax + 1):
+                        # if w[i]>=j-0.000001 and w[i]<=j+0.000001:
+                        #     nodes.append(i)
+                        #     wjnodes[np.int32(j)].append(i)
+                    nodes.append(i)
+                    wjnodes[np.int32(w[i])].append(i)
             left=n
             right=0
             bot=m
@@ -612,7 +588,7 @@ class TRS:
                 # lhs: first term is the amount of jumps created if a given amount of capacity is spent (once if we can apply it only to delta and once if we can apply it on d), second term is the offset to tackle changes larger than a given integer (e.g change is 2.5 everywhere, then then capoffset is the size of the component (only parts with w[i]==takenval) times the integer 2)
                 # rhs: first term are the jumps (factor before is due to the definition of the zeta), second and third term are the big M terms which ensure that no integer point is cut off if less capacity is spend on nodes in usescap
                 model.cbCut(grb.quicksum(factor * model._dslack[i] for i in gridnodes if w[i] ==takenval and i in dslackset) + grb.quicksum(factor * dsign[i]*d[i] for i in gridnodes if w[i] ==takenval and i in dset) - factor* capoffset <= grb.quicksum((1.0/zetafactor[key])* myzetadic[key] for key in mykeys) + (factor+2)* (Delta-remcap) - (factor+2)*  grb.quicksum( model._dslack[i] for i in usescap if i in dslackset) - (factor+2)*  grb.quicksum( dsign[i]* d[i] for i in usescap if i in dset))
-                self._mycounterbox+=1
+                self._ctr_bbcb_cuts_applied+=1
                 
 
     def incb_tvh_lazyconstraints(self, model, where):
@@ -704,8 +680,8 @@ class TRS:
         
         if self._cuts:
             self._ctr_fccb_cuts_applied = 0
-            self._mycounterbox = 0
-            self._callcounterbox = 0
+            self._ctr_bbcb_cuts_applied = 0
+            self._ctr_bbcb_calls = 0
             self._ctr_fccb_calls = 0
         if self._tvh is not None:
             if self._tvh_lazy:
