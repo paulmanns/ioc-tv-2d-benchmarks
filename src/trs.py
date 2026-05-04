@@ -233,8 +233,6 @@ class TRS:
                         myzetadic[(val2,val1)] = self._tv_int_slack[i]
                         zetafactor[(val2,val1)] = abs(csrmatrix.data[coord-2])
             
-            self._ilp._d = [self._d[bnd_rect_2didx2dofidx[i]].item()  for i in range(nx*ny)]
-            self._ilp._dslack = [self._d_slack[bnd_rect_2didx2dofidx[i]].item()  for i in range(nx*ny)]
             self._ilp._w = [myw[bnd_rect_2didx2dofidx[i]] for i in range(len(myw))]
             self._ilp._myzetadic = myzetadic
             self._ilp._zetafactor = zetafactor
@@ -365,17 +363,15 @@ class TRS:
             ny = self._cuts_ny
             w= model._w
             zetafactor= model._zetafactor
-            d=model._d
 
-
-            Delta= np.rint(self._Delta * self._vol_scal).astype(np.int32)
+            Delta_scaled = np.rint(self._Delta * self._vol_scal).astype(np.int32)
             myzetadic=model._myzetadic
                        
             #get LP relaxation sol
             myd = [model.cbGetNodeRel(self._d[self._cuts_2didx2dofidx[i]]) for i in range(ny*nx)]
 
             nodes = [] #nodes in frac component
-            remcap = Delta 
+            remcap = Delta_scaled
             usescap = [] #nodes outside of frac component using capacity to the fullest (if not to bound then capacity is assumed to be used inside frac component)
             wjnodes = [[] for i in range(np.int32(self._wmax - self._wmin + 1))] #nodes with value j in frac comp
 
@@ -417,7 +413,7 @@ class TRS:
                     ny,
                     ny*nx,
                     actualcap,
-                    np.rint(self._Delta * self._vol_scal).astype(np.int32)
+                    Delta_scaled
                 )
                 newset = set()
                 for key in addcost.keys():     
@@ -429,12 +425,12 @@ class TRS:
                 actualcap =remcap
 
                 while len(newset) < actualcap and len(newset)>0:
-                    actualcap-= len(newset)
-                    capoffset+=len(newset)
+                    actualcap -= len(newset)
+                    capoffset +=len(newset)
                 
                 if 0.1*len(newset)< actualcap and actualcap<0.9*len(newset):
                     a1 = max(0,actualcap * (len(newset)-actualcap))
-                    ell = min(len(newset),Delta-capoffset)
+                    ell = min(len(newset),Delta_scaled - capoffset)
                     factor = a1/actualcap
                     if ell-actualcap>0:
                         a2 = max(0, ell *(len(newset)-ell))
@@ -470,7 +466,7 @@ class TRS:
                         <= grb.quicksum(0.5* addcost[key] *(1.0/zetafactor[key])* myzetadic[key] for key in addcost.keys() if key[0]>-1) 
                         - grb.quicksum(factor2 * self._d_slack[self._cuts_2didx2dofidx[i]] for i in usescap if i in dslackset) 
                         - grb.quicksum(factor2 * dsign[i] * self._d[self._cuts_2didx2dofidx[i]] for i in usescap if i in dset) 
-                        + factor2*(Delta - remcap))
+                        + factor2*(Delta_scaled - remcap))
                     self._ctr_fccb_cuts_applied+=1
    
         
@@ -488,15 +484,14 @@ class TRS:
             ny = self._cuts_ny
             w= model._w
             zetafactor= model._zetafactor
-            d=model._d
 
-            Delta= np.rint(self._Delta * self._vol_scal).astype(np.int32)
+            Delta_scaled = np.rint(self._Delta * self._vol_scal).astype(np.int32)
             myzetadic=model._myzetadic
             
             myd = [model.cbGetNodeRel(self._d[self._cuts_2didx2dofidx[i]]) for i in range(ny*nx)]
             nodes = []
 
-            remcap = np.rint(self._Delta * self._vol_scal).astype(np.int32)
+            remcap = Delta_scaled
             usescap = []
             wjnodes = [[] for i in np.arange(self._wmax - self._wmin + 1)]
             for i in range(ny*nx):
@@ -600,7 +595,7 @@ class TRS:
                     + grb.quicksum(factor * dsign[i] * self._d[self._cuts_2didx2dofidx[i]] for i in gridnodes if w[i] == takenval and i in dset) 
                     - factor* capoffset 
                     <= grb.quicksum((1.0/zetafactor[key]) * myzetadic[key] for key in mykeys)
-                    + (factor+2) * (Delta - remcap) 
+                    + (factor+2) * (Delta_scaled - remcap) 
                     - (factor+2) * grb.quicksum(self._d_slack[self._cuts_2didx2dofidx[i]] for i in usescap if i in dslackset) 
                     - (factor+2) * grb.quicksum(dsign[i] * self._d[self._cuts_2didx2dofidx[i]] for i in usescap if i in dset))
                 self._ctr_bbcb_cuts_applied += 1
