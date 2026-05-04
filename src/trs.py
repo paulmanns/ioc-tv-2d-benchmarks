@@ -171,13 +171,16 @@ class TRS:
             self._ilp.addConstr(
                 grb.quicksum(self._tv_bnd_slack) <= self._V_bnd
             )
-
-        self._ilp._scaledelta = self._vol_scal
-        self._ilp._activecuts = self._cuts
         
         if self._cuts:
             # The following assumes an underlying uniform, rectangular grid
-            # provided by tve.
+            # provided by tve. self._cuts = True is only compatible with
+            # rectangular patches so far.
+            
+            assert np.isclose(self._Delta * self._vol_scal, 
+                              np.rint(self._Delta * self._vol_scal))
+
+
             hx = (np.max(self._tve._xlim) - np.min(self._tve._xlim)) / self._tve._nx
             hy = (np.max(self._tve._ylim) - np.min(self._tve._ylim)) / self._tve._ny
             
@@ -235,18 +238,18 @@ class TRS:
             self._ilp._w = [myw[bnd_rect_2didx2dofidx[i]] for i in range(len(myw))]
             self._ilp._myzetadic = myzetadic
             self._ilp._zetafactor = zetafactor
-            self._ilp._Delta = self._Delta *self._vol_scal
+
+            self._cuts_2didx2dofidx = bnd_rect_2didx2dofidx
             self._cuts_nx = nx
             self._cuts_ny = ny
-            self._ctr_fccb_cuts_applied =0
+            self._ctr_fccb_cuts_applied = 0
             self._ctr_bbcb_cuts_applied = 0
-            self._ctr_bbcb_calls = 0
             self._ctr_fccb_calls = 0
+            self._ctr_bbcb_calls = 0
 
                             
     def update_radius(self, Delta):
         self._Delta = Delta
-        self._ilp._Delta = Delta * self._ilp._scaledelta
         self._ilp.addConstr(
             self._vol_scal * self._vol_vec[self._dof_indices] @ self._d_slack 
             <= self._vol_scal * self._Delta
@@ -329,19 +332,19 @@ class TRS:
             self._compute_rounded_initialization = False
 
     def tve_cb(self, model, where):
-        if model._activecuts:
+        if self._cuts:
             self.incb_fullyconnected_cuttingplanes(model, where)
             self.incb_boxcuttingplanes(model, where)
         if self._early_termination:
             self.incb_early_termination_handler(model, where)
 
     def tvh_outer_cb(self, model, where):
-        if model._activecuts:
+        if self._cuts:
             self.incb_fullyconnected_cuttingplanes(model, where)
             self.incb_boxcuttingplanes(model, where)
 
     def tvh_lazy_cb(self, model, where):
-        if model._activecuts:
+        if self._cuts:
             self.incb_fullyconnected_cuttingplanes(model, where)
             self.incb_boxcuttingplanes(model, where)
         self.incb_tvh_lazyconstraints(model, where)
@@ -358,33 +361,33 @@ class TRS:
                 and self._ctr_fccb_cuts_applied < self.FCCB_MAX_CUTS_APPLIED \
                 and self._ctr_fccb_calls % (10+5*self._ctr_fccb_cuts_applied) == 1 \
                 and self._ctr_fccb_calls < self.FCCB_MAX_CALLS:
-            m = self._cuts_nx
-            n = self._cuts_ny
+            nx = self._cuts_nx
+            ny = self._cuts_ny
             w= model._w
             zetafactor= model._zetafactor
             d=model._d
 
 
-            Delta= round(model._Delta)
+            Delta= np.rint(self._Delta * self._vol_scal).astype(np.int32)
             myzetadic=model._myzetadic
                        
             #get LP relaxation sol
-            myd = [model.cbGetNodeRel(d[i]) for i in range(n*m)]
+            myd = [model.cbGetNodeRel(self._d[self._cuts_2didx2dofidx[i]]) for i in range(ny*nx)]
 
             nodes = [] #nodes in frac component
             remcap = Delta 
             usescap = [] #nodes outside of frac component using capacity to the fullest (if not to bound then capacity is assumed to be used inside frac component)
             wjnodes = [[] for i in range(np.int32(self._wmax - self._wmin + 1))] #nodes with value j in frac comp
 
-            for i in range(n*m):
+            for i in range(ny*nx):
                 conti =True
                 for j in np.arange(self._wmin, self._wmax + 1):
-                    if abs(w[i] + myd[i] - j) < 0.0000001:
+                    if np.isclose(w[i] + myd[i], j):
                         conti = False
                         maxdist = max(w[i], self._wmax - w[i])
-                        if round(abs(myd[i]) -maxdist) == 0: 
+                        if np.isclose(abs(myd[i]), maxdist): 
                             usescap.append(i)
-                            remcap-= abs(myd[i])
+                            remcap -= abs(myd[i])
                 if conti: # if fractional append them to nodes and the wjnodes list
                     nodes.append(i)
                     wjnodes[np.int32(w[i])].append(i)
@@ -408,7 +411,14 @@ class TRS:
 
             # we only want to add a cut if the capacity is not to small or large compared to the component
             if 0.1*len(biggestlist)< actualcap and actualcap<0.9*len(biggestlist):
-                addcost = calc_weights.calc_weights(len(biggestlist),biggestlist,n,n*m,actualcap,Delta)
+                addcost = calc_weights.calc_weights(
+                    len(biggestlist),
+                    biggestlist,
+                    ny,
+                    ny*nx,
+                    actualcap,
+                    np.rint(self._Delta * self._vol_scal).astype(np.int32)
+                )
                 newset = set()
                 for key in addcost.keys():     
                     if key[0]>-1:
@@ -449,16 +459,18 @@ class TRS:
                                 dsign[i] = -1
                         else:
                             dslackset.add(i)
+
+
                     # lhs: first term is the amount of jumps created if a given amount of capacity is spent  (once if we can apply it only to delta and once if we can apply it on d), second term is the offset to tackle changes larger than a given integer (e.g change is 2.5 everywhere, then then capoffset is the size of the component (only parts with w[i]==takenval) times the integer 2)
                     # rhs: first term are the jumps (factor before is due to the definition of the zeta and the weights from the shortest paths (weights double thats why 0.5 factor)), second and third term are the big M terms which ensure that no integer point is cut off if less capacity is spend on nodes in usescap
                     model.cbCut(
-                        grb.quicksum(factor * model._dslack[i] for i in newset if i in dslackset)
-                        + grb.quicksum(factor * dsign[i]*d[i] for i in newset if i in dset)
+                        grb.quicksum(factor * self._d_slack[self._cuts_2didx2dofidx[i]] for i in newset if i in dslackset)
+                        + grb.quicksum(factor * dsign[i] * self._d[self._cuts_2didx2dofidx[i]] for i in newset if i in dset)
                         - factor * capoffset 
                         <= grb.quicksum(0.5* addcost[key] *(1.0/zetafactor[key])* myzetadic[key] for key in addcost.keys() if key[0]>-1) 
-                        - grb.quicksum(factor2 * model._dslack[i] for i in usescap if i in dslackset) 
-                        - grb.quicksum(factor2 * dsign[i]*d[i] for i in usescap if i in dset) 
-                        + factor2*(Delta-remcap))
+                        - grb.quicksum(factor2 * self._d_slack[self._cuts_2didx2dofidx[i]] for i in usescap if i in dslackset) 
+                        - grb.quicksum(factor2 * dsign[i] * self._d[self._cuts_2didx2dofidx[i]] for i in usescap if i in dset) 
+                        + factor2*(Delta - remcap))
                     self._ctr_fccb_cuts_applied+=1
    
         
@@ -472,43 +484,39 @@ class TRS:
                 and self._ctr_bbcb_cuts_applied < self.BBCB_MAX_CUTS_APPLIED \
                 and self._ctr_bbcb_calls % (10+5*self._ctr_bbcb_cuts_applied) == 1 \
                 and self._ctr_bbcb_calls < self.BBCB_MAX_CALLS:
-            m = self._cuts_nx
-            n = self._cuts_ny
+            nx = self._cuts_nx
+            ny = self._cuts_ny
             w= model._w
             zetafactor= model._zetafactor
             d=model._d
 
-            Delta= round(model._Delta)
+            Delta= np.rint(self._Delta * self._vol_scal).astype(np.int32)
             myzetadic=model._myzetadic
             
-            myd = [model.cbGetNodeRel(d[i]) for i in range(n*m)]
+            myd = [model.cbGetNodeRel(self._d[self._cuts_2didx2dofidx[i]]) for i in range(ny*nx)]
             nodes = []
 
-            remcap = Delta 
+            remcap = np.rint(self._Delta * self._vol_scal).astype(np.int32)
             usescap = []
             wjnodes = [[] for i in np.arange(self._wmax - self._wmin + 1)]
-            for i in range(n*m):
+            for i in range(ny*nx):
                 conti =True
                 for j in np.arange(self._wmin, self._wmax + 1):
-                    if abs(w[i]+myd[i]-j)<0.0000001:
+                    if np.isclose(w[i] + myd[i], j):
                         conti = False
                         maxdist = max(w[i], self._wmax - w[i])
                 if conti:
-                    # for j in np.arange(self._wmin, self._wmax + 1):
-                        # if w[i]>=j-0.000001 and w[i]<=j+0.000001:
-                        #     nodes.append(i)
-                        #     wjnodes[np.int32(j)].append(i)
                     nodes.append(i)
                     wjnodes[np.int32(w[i])].append(i)
-            left=n
+            left=ny
             right=0
-            bot=m
+            bot=nx
             top=0
             for i in nodes:
-                left = min(left, i %n)
-                right = max(right, i%n)
-                top= max(top, math.floor(i/n))
-                bot = min(bot, math.floor(i/n))
+                left = min(left, i %ny)
+                right = max(right, i%ny)
+                top= max(top, math.floor(i/ny))
+                bot = min(bot, math.floor(i/ny))
 
             #idea: Nodes with a different previous value always take the ideal value to minimize the number of jumps
             gridnodes=[]
@@ -517,9 +525,9 @@ class TRS:
             counterlist = [0 for i in np.arange(self._wmax - self._wmin + 1)]
             for i in range(bot,top):
                 for j in range(left,right):
-                    gridnodes.append(i*n+j)
+                    gridnodes.append(i*ny+j)
                     for k in np.arange(self._wmin, self._wmax + 1):
-                        if w[i*n+j] == k:
+                        if w[i*ny+j] == k:
                             counterlist[np.int32(k - self._wmin)] +=1
 
             if len(nodes) > 0.25*len(gridnodes) \
@@ -531,15 +539,15 @@ class TRS:
                         takenval = k
 
                 #remove capacity spend outside fractional component from remcap if x[i] has minimal or maximal control value
-                for i in range(n*m):
+                for i in range(ny*nx):
                     if i not in gridnodes:
                         maxdist = max(w[i] - self._wmin, self._wmax - w[i])
                         if round(abs(myd[i]) -maxdist) == 0:
                             usescap.append(i)
                             remcap-= round(abs(myd[i]))
                 
-                capoffset=0
-                actualcap=remcap
+                capoffset = 0
+                actualcap = remcap
                 while actualcap > len(gridnodes) - complementcount:
                     actualcap = actualcap - (len(gridnodes) -complementcount)
                     capoffset+= len(gridnodes) - complementcount
@@ -548,10 +556,10 @@ class TRS:
                 mykeys=[]
                 for i in range(bot,top):
                     for j in range(left,right-1):
-                        mykeys.append( (j+n*i, j+n*i+1) )
+                        mykeys.append( (j+ny*i, j+ny*i+1) )
                 for i in range(bot,top-1):
                     for j in range(left,right):
-                        mykeys.append( (j+n*i, j+n*i+n))
+                        mykeys.append( (j+ny*i, j+ny*i+ny))
                 
                 
         
@@ -559,7 +567,7 @@ class TRS:
         
                 
                 factor = min(top-bot,right-left, (math.ceil(math.sqrt(lowerdel)) + round(math.sqrt(lowerdel))), 2*(math.sqrt(max(0, (top-bot) * (right-left) - lowerdel-complementcount))))/lowerdel
-                for i in range(lowerdel+1,actualcap+1):
+                for i in range(lowerdel+1, actualcap+1):
                     factor = min(factor, min(top-bot,right-left, (math.ceil(math.sqrt(i)) + round(math.sqrt(i))), 2*(math.sqrt(max(0, (top-bot) * (right-left) - i-complementcount))))/i)
 
 
@@ -587,8 +595,15 @@ class TRS:
 
                 # lhs: first term is the amount of jumps created if a given amount of capacity is spent (once if we can apply it only to delta and once if we can apply it on d), second term is the offset to tackle changes larger than a given integer (e.g change is 2.5 everywhere, then then capoffset is the size of the component (only parts with w[i]==takenval) times the integer 2)
                 # rhs: first term are the jumps (factor before is due to the definition of the zeta), second and third term are the big M terms which ensure that no integer point is cut off if less capacity is spend on nodes in usescap
-                model.cbCut(grb.quicksum(factor * model._dslack[i] for i in gridnodes if w[i] ==takenval and i in dslackset) + grb.quicksum(factor * dsign[i]*d[i] for i in gridnodes if w[i] ==takenval and i in dset) - factor* capoffset <= grb.quicksum((1.0/zetafactor[key])* myzetadic[key] for key in mykeys) + (factor+2)* (Delta-remcap) - (factor+2)*  grb.quicksum( model._dslack[i] for i in usescap if i in dslackset) - (factor+2)*  grb.quicksum( dsign[i]* d[i] for i in usescap if i in dset))
-                self._ctr_bbcb_cuts_applied+=1
+                model.cbCut(
+                    grb.quicksum(factor * self._d_slack[self._cuts_2didx2dofidx[i]] for i in gridnodes if w[i] == takenval and i in dslackset) 
+                    + grb.quicksum(factor * dsign[i] * self._d[self._cuts_2didx2dofidx[i]] for i in gridnodes if w[i] == takenval and i in dset) 
+                    - factor* capoffset 
+                    <= grb.quicksum((1.0/zetafactor[key]) * myzetadic[key] for key in mykeys)
+                    + (factor+2) * (Delta - remcap) 
+                    - (factor+2) * grb.quicksum(self._d_slack[self._cuts_2didx2dofidx[i]] for i in usescap if i in dslackset) 
+                    - (factor+2) * grb.quicksum(dsign[i] * self._d[self._cuts_2didx2dofidx[i]] for i in usescap if i in dset))
+                self._ctr_bbcb_cuts_applied += 1
                 
 
     def incb_tvh_lazyconstraints(self, model, where):
