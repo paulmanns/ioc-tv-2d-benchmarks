@@ -365,43 +365,41 @@ class TRS:
             nx = self._cuts_nx
             ny = self._cuts_ny
             w = self._cuts_w
-            
-            
 
-
-            zetafactor= model._zetafactor
-
+            zetafactor = model._zetafactor
             Delta_scaled = np.rint(self._Delta * self._vol_scal).astype(np.int32)
             myzetadic=model._myzetadic
                        
-            #get LP relaxation sol
-            myd = np.array([model.cbGetNodeRel(self._d[self._cuts_2didx2dofidx[i]]) for i in range(ny*nx)])
+            # get LP relaxation
+            drel = model.cbGetNodeRel(self._d)[self._cuts_2didx2dofidx]            
 
-            nodes = [] #nodes in frac component
             remcap = Delta_scaled
-            usescap = [] #nodes outside of frac component using capacity to the fullest (if not to bound then capacity is assumed to be used inside frac component)
-            wjnodes = [[] for i in range(np.int32(self._wmax - self._wmin + 1))] #nodes with value j in frac comp
+            usescap = [] # nodes outside of frac component using maximally possible capacity (if not to bound then capacity is assumed to be used inside frac component)
+            nodes = []   # nodes in frac component
+            nodes_j = [[] for j in range(np.int32(self._wmax - self._wmin + 1))] #nodes with w having j-th value in [wmin,wmax] in frac comp
 
-            for i in range(ny*nx):
-                conti =True
-                for j in np.arange(self._wmin, self._wmax + 1):
-                    if np.isclose(w[i] + myd[i], j):
-                        conti = False
-                        maxdist = max(w[i], self._wmax - w[i])
-                        if np.isclose(abs(myd[i]), maxdist): 
-                            usescap.append(i)
-                            remcap -= abs(myd[i])
-                if conti: # if fractional append them to nodes and the wjnodes list
-                    nodes.append(i)
-                    wjnodes[np.int32(w[i])].append(i)
+            allmask = np.full_like(drel, False, np.bool)
+            maxdist = np.maximum(w, self._wmax - w)
+            for j in np.arange(self._wmin, self._wmax + 1):
+                mask_j = np.isclose(w + drel, j)
+                mask = mask_j & np.isclose(np.abs(drel), maxdist)
+                usescap.extend(np.where(mask)[0].tolist())
+                remcap -= np.linalg.norm(drel[mask], 1)
+                allmask |= mask_j
+            allmask = ~allmask
+
+            nodes = np.where(allmask)[0].astype(np.int32)
+            for j in np.arange(self._wmin, self._wmax + 1).astype(np.int32):
+                nodes_j[j] = nodes[w[nodes] == j].tolist()
+            nodes = nodes.tolist()
 
             #determine which previous entry we choose, only work on the largest connected component of this value         
             longest=0        
             biggestlist=[]   
             for i in np.arange(self._wmin, self._wmax + 1).astype(np.int32):
-                if len(wjnodes[i]) > longest:
-                    longest = len(wjnodes[i])
-                    biggestlist = wjnodes[i]   
+                if len(nodes_j[i]) > longest:
+                    longest = len(nodes_j[i])
+                    biggestlist = nodes_j[i]   
             
             #it could be the case that the capacity is larger than the whole fractional component, but we might have capacity consumption of more than 1 now, to use a linear underestimation we offset it in such a way, that setting all nodes to the same integer value which still adheres to the capacity constraint has a value of 0 for the cut
             capoffset = 0
