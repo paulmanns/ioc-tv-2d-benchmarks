@@ -177,9 +177,10 @@ class TRS:
             # provided by tve. self._cuts = True is only compatible with
             # rectangular patches so far.
             
-            assert np.isclose(self._Delta * self._vol_scal, 
-                              np.rint(self._Delta * self._vol_scal))
-
+            assert np.isclose(
+                self._Delta * self._vol_scal, 
+                np.rint(self._Delta * self._vol_scal)
+            )
 
             hx = (np.max(self._tve._xlim) - np.min(self._tve._xlim)) / self._tve._nx
             hy = (np.max(self._tve._ylim) - np.min(self._tve._ylim)) / self._tve._ny
@@ -208,8 +209,10 @@ class TRS:
             bnd_rect_2didx2dofidx = np.argsort(bnd_rect_dofidx22didx)
             bnd_rect_2didx2dof = bnd_rect_dofs[bnd_rect_2didx2dofidx]
             
+            assert (
+                bnd_rect_2didx2dof == self._dof_indices[bnd_rect_2didx2dofidx]
+            ).all()
 
-            myw = [self._w_vec[self._dof_indices[i]] for i in range(self._dof_indices.size)]
             
             myzetadic={}
             zetafactor={}
@@ -232,11 +235,11 @@ class TRS:
                     else:
                         myzetadic[(val2,val1)] = self._tv_int_slack[i]
                         zetafactor[(val2,val1)] = abs(csrmatrix.data[coord-2])
-            
-            self._ilp._w = [myw[bnd_rect_2didx2dofidx[i]] for i in range(len(myw))]
+           
             self._ilp._myzetadic = myzetadic
             self._ilp._zetafactor = zetafactor
 
+            self._cuts_w = self._w_vec[bnd_rect_2didx2dof]
             self._cuts_2didx2dofidx = bnd_rect_2didx2dofidx
             self._cuts_nx = nx
             self._cuts_ny = ny
@@ -361,14 +364,18 @@ class TRS:
                 and self._ctr_fccb_calls < self.FCCB_MAX_CALLS:
             nx = self._cuts_nx
             ny = self._cuts_ny
-            w= model._w
+            w = self._cuts_w
+            
+            
+
+
             zetafactor= model._zetafactor
 
             Delta_scaled = np.rint(self._Delta * self._vol_scal).astype(np.int32)
             myzetadic=model._myzetadic
                        
             #get LP relaxation sol
-            myd = [model.cbGetNodeRel(self._d[self._cuts_2didx2dofidx[i]]) for i in range(ny*nx)]
+            myd = np.array([model.cbGetNodeRel(self._d[self._cuts_2didx2dofidx[i]]) for i in range(ny*nx)])
 
             nodes = [] #nodes in frac component
             remcap = Delta_scaled
@@ -482,13 +489,14 @@ class TRS:
                 and self._ctr_bbcb_calls < self.BBCB_MAX_CALLS:
             nx = self._cuts_nx
             ny = self._cuts_ny
-            w= model._w
+            w = self._cuts_w
+
             zetafactor= model._zetafactor
 
             Delta_scaled = np.rint(self._Delta * self._vol_scal).astype(np.int32)
             myzetadic=model._myzetadic
             
-            myd = [model.cbGetNodeRel(self._d[self._cuts_2didx2dofidx[i]]) for i in range(ny*nx)]
+            myd = np.array([model.cbGetNodeRel(self._d[self._cuts_2didx2dofidx[i]]) for i in range(ny*nx)])
             nodes = []
 
             remcap = Delta_scaled
