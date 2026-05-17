@@ -1,0 +1,127 @@
+import importlib
+import itertools
+import numpy as np
+import sys
+
+from functools import partial
+
+import src.utility as utility
+import src.randpatch_slip as slip
+import src.patch_dofs as pd
+import src.create_hi as create_hi
+import src.create_trs as create_trs
+
+
+def get_optlib(name):
+    return importlib.import_module("src.%s.opt" % name)
+
+
+def run_patches_rectangular_random(
+        name,
+        npx=2,
+        npy=2,
+        overlapx=2e-1,
+        overlapy=2e-1,
+        use_tvh=True,
+        tvh_lazy=True,
+        cuts=True,
+        early_termination=True,
+        heuristic_ini=False,
+        heuristic_ini_reg=1e-2,
+        save_ctrls=False,
+        max_iter=20,
+    ):
+    np.random.seed(25092025)
+    dir_prefix = "%s__%d_%d__%d_%d_%d_%d_%d_random" % (
+        name,
+        np.int32(npx),
+        np.int32(npy),
+        np.int32(use_tvh), 
+        np.int32(tvh_lazy),
+        np.int32(cuts),
+        np.int32(early_termination),
+        np.int32(heuristic_ini)
+    )
+    opt = get_optlib(name).Opt(dir_prefix=dir_prefix, use_tvh=use_tvh)
+    rpc = pd.RectanglePatchHandler(
+        opt.w_space, 
+        npx,
+        npy,
+        overlapx,
+        overlapy,
+        dir_prefix
+    )   
+    w0 = np.zeros((opt.nw,))
+    create_trs_ = partial(create_trs.create_trs,
+        opt=opt,
+        cuts=cuts,
+        early_termination=early_termination,
+        tvh_lazy=tvh_lazy
+    )
+    w_max_l1_differences = np.ravel(
+            rpc.w_max_l1_differences(opt._wlim, opt.w_cell_volumes))     
+    slip_ = slip.RandomPatchSLIP(
+        create_trs_,
+        rpc.npatches,
+        list(itertools.chain(*rpc.dof_subset_mat)),
+        opt.f,
+        opt.df,
+        opt.fdf,
+        opt.reg,
+        partial(utility.save_wu,
+            opt_=opt,
+            dir_prefix_=dir_prefix,
+            save_ctrls_=save_ctrls),
+        opt.L1_norm,
+        opt.alpha_normalized,
+        opt.w_cell_volumes.min(),
+        opt.w_max_l1_difference,
+        w_max_l1_differences,
+        max_iter=max_iter,
+        dir_prefix=dir_prefix
+    )
+
+    w0_heuristic = None
+    if heuristic_ini:
+        w0_heuristic = create_hi.compute_w0_heuristic(
+            opt, heuristic_ini_reg, w0, dir_prefix
+        )
+    if w0_heuristic is not None:
+        w0[:] = utility.make_w_integer_in_limits(w0_heuristic, opt._wlim)
+
+    slip_.optimize(w0)
+    utility.clear_loggers(dir_prefix)
+
+
+if __name__=="__main__":
+    print(sys.argv)
+    name = sys.argv[1] if len(sys.argv) > 1 else "helmholtz"
+    npx = int(sys.argv[2]) if len(sys.argv) > 2 else 2
+    npy = int(sys.argv[3]) if len(sys.argv) > 3 else 2
+    overlapx = float(sys.argv[4]) if len(sys.argv) > 4 else 2e-1
+    overlapy = float(sys.argv[5]) if len(sys.argv) > 5 else 2e-1
+    use_tvh = bool(int(sys.argv[6])) if len(sys.argv) > 6 else True
+    tvh_lazy = bool(int(sys.argv[7])) if len(sys.argv) > 7 else True
+    cuts = bool(int(sys.argv[8])) if len(sys.argv) > 8 else True
+    early_termination = bool(int(sys.argv[9])) if len(sys.argv) > 9 else False
+    heuristic_ini = bool(int(sys.argv[10])) if len(sys.argv) > 10 else False
+    heuristic_ini_reg = float(sys.argv[11]) if len(sys.argv) > 11 else 1e-2
+    save_ctrls = bool(int(sys.argv[12])) if len(sys.argv) > 12 else False
+    max_iter = int(sys.argv[13]) if len(sys.argv) > 13 else 20
+    run_patches_rectangular_random(
+        name=name,
+        npx=npx,
+        npy=npy,
+        overlapx=overlapx,
+        overlapy=overlapy,
+        use_tvh=use_tvh,
+        tvh_lazy=tvh_lazy,
+        cuts=cuts,
+        early_termination=early_termination,
+        heuristic_ini=heuristic_ini,
+        heuristic_ini_reg=heuristic_ini_reg,
+        save_ctrls=save_ctrls,
+        max_iter=max_iter
+    )
+
+    
