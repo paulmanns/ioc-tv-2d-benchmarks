@@ -379,6 +379,12 @@ class TRS:
             usescap = [] # nodes outside of frac component using maximally possible capacity (if not to bound then capacity is assumed to be used inside frac component)
 
             allmask = np.full_like(drel, False, np.bool)
+
+            # !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! #
+            # Q 4 Marvin
+            # Shouldn't the line below read
+            # maxdist = np.maximum(w - self._wmin, self._wmax - w)
+            # !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! #
             maxdist = np.maximum(w, self._wmax - w)
             for j in np.arange(self._wmin, self._wmax + 1):
                 mask_j = np.isclose(w + drel, j)
@@ -391,11 +397,19 @@ class TRS:
             # nodes in fractional component
             nodes = np.where(allmask)[0].astype(np.int32)
 
+            # !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! #
+            # Q 4 Marvin
+            # where is connectedness of the component ever checked or ensured or
+            # used. It doesn't necessarily hold after the first cut has been
+            # added, right?
+            # !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! #
             # determine which previous entry we choose, only work on the largest connected component of this value         
             max_w_value_idx = np.argmax([np.sum(w[nodes] == wj) for wj in w_values])
             max_w_value = w_values[max_w_value_idx]
             max_w_value_nodes = nodes[w[nodes] == max_w_value]
            
+
+
             # it may be the case that the capacity is larger than the whole
             # fractional component, but we might have capacity consumption of
             # more than 1 now. To use a linear underestimation we offset it 
