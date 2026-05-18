@@ -17,7 +17,7 @@ using namespace std;
 
 
 
-map<pair<int,int>,double> calc_weights(int nodecount2,const std::vector<int>&  nodes2,int n,int N, double remcap, int Delta){
+map<pair<int,int>, double> calc_weights(int nodecount2,const std::vector<int>&  nodes2,int n,int N, double remcap, int Delta){
     set<int> orderednodes2;
     for (int ele : nodes2) {
         orderednodes2.insert(ele);
@@ -81,7 +81,6 @@ map<pair<int,int>,double> calc_weights(int nodecount2,const std::vector<int>&  n
     for (int i =0; i<N;i++) {
         if (visited[i]== bestsizednode+1) {
             nodes.push_back(i);
-            //cout<<i<<endl;
         }
     }
     if (0.1*nodecount> remcap or 0.9*nodecount< remcap) {
@@ -90,10 +89,6 @@ map<pair<int,int>,double> calc_weights(int nodecount2,const std::vector<int>&  n
         addcost[make_pair(-1,-1)]=nodecount;
     }
     
-
-
-
-
 
     set<int> orderednodes;
     for (int ele : nodes) {

@@ -220,8 +220,8 @@ class TRS:
             coord = 0
             csrmatrix = self._tve._ido_csr[:, self._dof_indices]
             for i in range(csrmatrix.shape[0]):
-                counter=0
-                while (coord< len(index[0]) and index[0][coord] <= i):
+                counter = 0
+                while coord< len(index[0]) and index[0][coord] <= i:
                     coord +=1
                     counter +=1
                 if (counter ==2):
@@ -236,8 +236,8 @@ class TRS:
                         myzetadic[(val2,val1)] = self._tv_int_slack[i]
                         zetafactor[(val2,val1)] = abs(csrmatrix.data[coord-2])
            
-            self._ilp._myzetadic = myzetadic
-            self._ilp._zetafactor = zetafactor
+            self._cuts_myzetadic = myzetadic
+            self._cuts_zetafactor = zetafactor
 
             self._cuts_w = self._w_vec[bnd_rect_2didx2dof]
             self._cuts_2didx2dofidx = bnd_rect_2didx2dofidx
@@ -366,17 +366,17 @@ class TRS:
             ny = self._cuts_ny
             w = self._cuts_w
 
-            zetafactor = model._zetafactor
+            zetafactor = self._cuts_zetafactor
             Delta_scaled = np.rint(self._Delta * self._vol_scal).astype(np.int32)
-            myzetadic=model._myzetadic
+            myzetadic = self._cuts_myzetadic
                        
             # get LP relaxation
             drel = model.cbGetNodeRel(self._d)[self._cuts_2didx2dofidx]            
 
-            remcap = Delta_scaled
+            w_values = np.arange(self._wmin, self._wmax + 1).astype(np.int32)
+
+            remaining_capacity = Delta_scaled
             usescap = [] # nodes outside of frac component using maximally possible capacity (if not to bound then capacity is assumed to be used inside frac component)
-            nodes = []   # nodes in frac component
-            nodes_j = [[] for j in range(np.int32(self._wmax - self._wmin + 1))] #nodes with w having j-th value in [wmin,wmax] in frac comp
 
             allmask = np.full_like(drel, False, np.bool)
             maxdist = np.maximum(w, self._wmax - w)
@@ -384,40 +384,38 @@ class TRS:
                 mask_j = np.isclose(w + drel, j)
                 mask = mask_j & np.isclose(np.abs(drel), maxdist)
                 usescap.extend(np.where(mask)[0].tolist())
-                remcap -= np.linalg.norm(drel[mask], 1)
+                remaining_capacity -= np.linalg.norm(drel[mask], 1)
                 allmask |= mask_j
             allmask = ~allmask
 
+            # nodes in fractional component
             nodes = np.where(allmask)[0].astype(np.int32)
-            for j in np.arange(self._wmin, self._wmax + 1).astype(np.int32):
-                nodes_j[j] = nodes[w[nodes] == j].tolist()
-            nodes = nodes.tolist()
 
-            #determine which previous entry we choose, only work on the largest connected component of this value         
-            longest=0        
-            biggestlist=[]   
-            for i in np.arange(self._wmin, self._wmax + 1).astype(np.int32):
-                if len(nodes_j[i]) > longest:
-                    longest = len(nodes_j[i])
-                    biggestlist = nodes_j[i]   
-            
-            #it could be the case that the capacity is larger than the whole fractional component, but we might have capacity consumption of more than 1 now, to use a linear underestimation we offset it in such a way, that setting all nodes to the same integer value which still adheres to the capacity constraint has a value of 0 for the cut
-            capoffset = 0
-            actualcap =remcap
-
-            while len(biggestlist) < actualcap and len(biggestlist)>0:
-                actualcap-= len(biggestlist)
-                capoffset+=len(biggestlist)
+            # determine which previous entry we choose, only work on the largest connected component of this value         
+            max_w_value_idx = np.argmax([np.sum(w[nodes] == wj) for wj in w_values])
+            max_w_value = w_values[max_w_value_idx]
+            max_w_value_nodes = nodes[w[nodes] == max_w_value]
            
+            # it may be the case that the capacity is larger than the whole
+            # fractional component, but we might have capacity consumption of
+            # more than 1 now. To use a linear underestimation we offset it 
+            # such that setting all nodes to the same integer value which still
+            # adheres to the capacity constraint has a value of 0 for the cut.
+            adjusted_remaining_capacity = remaining_capacity
+            while max_w_value_nodes.size > 0 and max_w_value_nodes.size < adjusted_remaining_capacity:
+                adjusted_remaining_capacity -= max_w_value_nodes.size
+
+            capacity_offset = remaining_capacity - adjusted_remaining_capacity
 
             # we only want to add a cut if the capacity is not to small or large compared to the component
-            if 0.1*len(biggestlist)< actualcap and actualcap<0.9*len(biggestlist):
+            if 0.1 * max_w_value_nodes.size < adjusted_remaining_capacity \
+                and adjusted_remaining_capacity < 0.9*max_w_value_nodes.size:
                 addcost = calc_weights.calc_weights(
-                    len(biggestlist),
-                    biggestlist,
+                    max_w_value_nodes.size,
+                    max_w_value_nodes.tolist(),
                     ny,
                     ny*nx,
-                    actualcap,
+                    adjusted_remaining_capacity,
                     Delta_scaled
                 )
                 newset = set()
@@ -426,20 +424,20 @@ class TRS:
                         newset.add(key[0])
                         newset.add(key[1])
                
-                capoffset = 0
-                actualcap =remcap
+                capacity_offset = 0
+                adjusted_remaining_capacity = remaining_capacity
 
-                while len(newset) < actualcap and len(newset)>0:
-                    actualcap -= len(newset)
-                    capoffset +=len(newset)
+                while len(newset) > 0 and len(newset) < adjusted_remaining_capacity:
+                    adjusted_remaining_capacity -= len(newset)
+                    capacity_offset += len(newset)
                 
-                if 0.1*len(newset)< actualcap and actualcap<0.9*len(newset):
-                    a1 = max(0,actualcap * (len(newset)-actualcap))
-                    ell = min(len(newset),Delta_scaled - capoffset)
-                    factor = a1/actualcap
-                    if ell-actualcap>0:
+                if 0.1*len(newset)< adjusted_remaining_capacity and adjusted_remaining_capacity<0.9*len(newset):
+                    a1 = max(0,adjusted_remaining_capacity * (len(newset)-adjusted_remaining_capacity))
+                    ell = min(len(newset), Delta_scaled - capacity_offset)
+                    factor = a1/adjusted_remaining_capacity
+                    if ell-adjusted_remaining_capacity>0:
                         a2 = max(0, ell *(len(newset)-ell))
-                        factor2 = (a1-a2)/(ell-actualcap) + factor
+                        factor2 = (a1-a2)/(ell-adjusted_remaining_capacity) + factor
                     else:
                         factor2=0
                     
@@ -467,11 +465,11 @@ class TRS:
                     model.cbCut(
                         grb.quicksum(factor * self._d_slack[self._cuts_2didx2dofidx[i]] for i in newset if i in dslackset)
                         + grb.quicksum(factor * dsign[i] * self._d[self._cuts_2didx2dofidx[i]] for i in newset if i in dset)
-                        - factor * capoffset 
+                        - factor * capacity_offset 
                         <= grb.quicksum(0.5* addcost[key] *(1.0/zetafactor[key])* myzetadic[key] for key in addcost.keys() if key[0]>-1) 
                         - grb.quicksum(factor2 * self._d_slack[self._cuts_2didx2dofidx[i]] for i in usescap if i in dslackset) 
                         - grb.quicksum(factor2 * dsign[i] * self._d[self._cuts_2didx2dofidx[i]] for i in usescap if i in dset) 
-                        + factor2*(Delta_scaled - remcap))
+                        + factor2*(Delta_scaled - remaining_capacity))
                     self._ctr_fccb_cuts_applied+=1
    
         
@@ -489,10 +487,9 @@ class TRS:
             ny = self._cuts_ny
             w = self._cuts_w
 
-            zetafactor= model._zetafactor
-
+            zetafactor = self._cuts_zetafactor
             Delta_scaled = np.rint(self._Delta * self._vol_scal).astype(np.int32)
-            myzetadic=model._myzetadic
+            myzetadic = self._cuts_myzetadic
             
             myd = np.array([model.cbGetNodeRel(self._d[self._cuts_2didx2dofidx[i]]) for i in range(ny*nx)])
             nodes = []
