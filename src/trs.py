@@ -215,7 +215,7 @@ class TRS:
             self._ilp._d = [self._d[sqrtoog[i]].item()  for i in range(n*m)]
             self._ilp._dslack = [self._d_slack[sqrtoog[i]].item()  for i in range(n*m)]
             self._ilp._w = [myw[sqrtoog[i]] for i in range(len(myw))]
-            self._cuts_w = np.array(self._ilp._w)
+            self._cuts_w_float = np.array(self._ilp._w)
             self._ilp._myzetadic = myzetadic
             self._ilp._zetafactor = zetafactor
             self._ilp._Delta = self._Delta *self._vol_scal
@@ -361,12 +361,15 @@ class TRS:
             nodes = [] #nodes in frac component
             remcap = Delta 
             usescap = [] #nodes outside of frac component using capacity to the fullest (if not to bound then capacity is assumed to be used inside frac component)
-            wjnodes = [[] for i in range(wmax-wmin+1)] #nodes with value j in frac comp
+            wjnodes = [[] for i in range(wmax - wmin + 1)] #nodes with value j in frac comp
 
             allmask = np.full_like(drel, False, np.bool)
-            maxdist = np.maximum(self._cuts_w, self._wmax - self._cuts_w)
+            maxdist = np.maximum(
+                self._cuts_w_float - self._wmin,
+                self._wmax - self._cuts_w_float
+            )
             for j in np.arange(self._wmin, self._wmax + 1):
-                mask_j = np.isclose(self._cuts_w + drel, j)
+                mask_j = np.isclose(self._cuts_w_float + drel, j)
                 mask = mask_j & np.isclose(np.abs(drel), maxdist)
                 usescap.extend(np.nonzero(mask)[0].tolist())
                 remcap -= np.linalg.norm(drel[mask], 1)
@@ -375,8 +378,8 @@ class TRS:
 
             # nodes in fractional component
             nodes = np.nonzero(allmask)[0]
-            for j in range(wmin, wmax + 1):
-                wjnodes[j] = nodes[self._cuts_w[nodes] == j].tolist()
+            for j in range(0, wmax - wmin + 1):
+                wjnodes[j] = nodes[self._cuts_w_float[nodes] == wmin + j].tolist()
 
             #determine which previous entry we choose, only work on the largest connected component of this value         
             longest=0        
@@ -410,12 +413,12 @@ class TRS:
                
                 
                 actualcap = remcap
-                if len(newset) < actualcap and len(newset)>0:
+                if len(newset) < actualcap and len(newset) > 0:
                     actualcap = remcap % len(newset)
                 capoffset = remcap - actualcap
 
                 
-                if 0.1*len(newset)< actualcap and actualcap<0.9*len(newset):
+                if 0.1*len(newset) < actualcap and actualcap < 0.9*len(newset):
                     a1 = max(0,actualcap * (len(newset)-actualcap))
                     ell = min(len(newset),Delta-capoffset)  #Delta-capoffset
                     factor = a1/actualcap
@@ -465,8 +468,8 @@ class TRS:
                 and model._mycounterbox < self.BBCB_MAX_CUTS_APPLIED \
                 and model._callcounterbox % (10 + 5*model._mycounterbox) == 1 \
                 and model._callcounterbox < self.BBCB_MAX_CALLS:
-            n=model._n
-            m=model._m
+            ny=model._n
+            nx=model._m
             w= model._w
             zetafactor= model._zetafactor
             d=model._d
@@ -475,8 +478,7 @@ class TRS:
 
             Delta= round(model._Delta)
             myzetadic=model._myzetadic
-            
-            
+                        
             #drel = model.cbGetNodeRel(d)
             drel = np.array(model.cbGetNodeRel(d))
 
@@ -488,62 +490,39 @@ class TRS:
 
             remcap = Delta 
             usescap = []
-            wjnodes = [[] for i in range(wmax - wmin + 1)]     
-
-            # for i in range(n*m):
-            #     conti =True
-            #     for j in range(wmin,wmax+1):
-            #         if np.isclose(w[i] + drel[i], j):
-            #             conti = False
-            #             maxdist = max(w[i], wmax -w[i])
-            #     if conti:
-            #         for j in range(wmin,wmax+1):
-            #             if np.isclose(w[i], j):
-            #                 nodes.append(i)
-            #                 wjnodes[j].append(i)
 
             allmask = np.full_like(drel, False, np.bool)
-            maxdist = np.maximum(self._cuts_w, self._wmax - self._cuts_w)
+            maxdist = np.maximum(
+                self._cuts_w_float - self._wmin,
+                self._wmax - self._cuts_w_float
+            )
             for j in np.arange(self._wmin, self._wmax + 1):
-                mask_j = np.isclose(self._cuts_w + drel, j)
+                mask_j = np.isclose(self._cuts_w_float + drel, j)
                 mask = mask_j & np.isclose(np.abs(drel), maxdist)
                 usescap.extend(np.nonzero(mask)[0].tolist())
                 allmask |= mask_j
             allmask = ~allmask
-
-            # nodes in fractional component
-            wjnodes = [[] for i in range(wmax - wmin + 1)]
             nodes = np.nonzero(allmask)[0]
-            for j in range(wmin, wmax + 1):
-                wjnodes[j] = nodes[self._cuts_w[nodes] == j].tolist()            
-                # assert wjnodes_[j] == wjnodes[j]
+            
+            if nodes.size <= 1:
+                return
 
-            # assert np.allclose(nodes_, np.array(nodes))
+            left = np.min(nodes % ny)
+            right = np.max(nodes % ny)
+            bot = np.min(nodes // ny)
+            top = np.max(nodes // ny)
 
-
-
-
-            left=n
-            right=0
-            bot=m
-            top=0
-            for i in nodes:
-                left = min(left, i %n)
-                right = max(right, i%n)
-                top= max(top, math.floor(i/n))
-                bot = min(bot, math.floor(i/n))
 
             #idea: Nodes with a different previous value always take the ideal value to minimize the number of jumps
-            gridnodes=[]
-            top=top+1
-            right=right+1
-            counterlist = [0 for i in range(wmax-wmin+1)]
-            for i in range(bot,top):
-                for j in range(left,right):
-                    gridnodes.append(i*n+j)
-                    for k in range(wmin,wmax+1):
-                        if w[i*n+j] == k:
-                            counterlist[k-wmin] +=1
+            top = top + 1
+            right = right + 1
+            gridnodes = ny * np.repeat(np.arange(bot, top, dtype=np.int64), right - left) \
+                            + np.tile(np.arange(left, right, dtype=np.int64), top - bot)
+            
+            counterlist = np.bincount(
+                self._cuts_w_float[gridnodes].astype(np.int64) - wmin,
+                minlength=(wmax - wmin + 1)
+            )
 
             if len(nodes)>0.25*len(gridnodes) and len(nodes)>1: # if fractional component is too small compared to grid, do not add cut
                 complementcount=len(gridnodes)
@@ -553,7 +532,7 @@ class TRS:
                         takenval = k
 
                 #remove capacity spend outside fractional component from remcap if x[i] has minimal or maximal control value
-                for i in range(n*m):
+                for i in range(ny*nx):
                     if i not in gridnodes:
                         maxdist = max(w[i]-wmin, wmax -w[i])
                         if round(abs(drel[i]) -maxdist) == 0:
@@ -570,10 +549,10 @@ class TRS:
                 mykeys=[]
                 for i in range(bot,top):
                     for j in range(left,right-1):
-                        mykeys.append( (j+n*i, j+n*i+1) )
+                        mykeys.append( (j+ny*i, j+ny*i+1) )
                 for i in range(bot,top-1):
                     for j in range(left,right):
-                        mykeys.append( (j+n*i, j+n*i+n))
+                        mykeys.append( (j+ny*i, j+ny*i+ny))
                 
                 
         

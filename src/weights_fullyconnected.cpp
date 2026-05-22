@@ -160,7 +160,7 @@ map<pair<int,int>, double> calc_weights(int nodecount2,const std::vector<int>&  
                     }
                     
                 }
-                std::shuffle(std::begin(tempvec), std::end(tempvec),rng);
+                std::shuffle(std::begin(tempvec), std::end(tempvec), rng);
                 for (const auto& e : tempvec) {
                     oddqueue.push(e);
                 }
