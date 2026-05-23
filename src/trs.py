@@ -389,7 +389,9 @@ class TRS:
                     longest = len(wjnodes[i])
                     biggestlist = wjnodes[i]   
             
-            #it could be the case that the capacity is larger than the whole fractional component, but we might have capacity consumption of more than 1 now, to use a linear underestimation we offset it in such a way, that setting all nodes to the same integer value which still adheres to the capacity constraint has a value of 0 for the cut
+            #it could be the case that the capacity is larger than the whole
+            # fractional component, but we might have capacity consumption of
+            # more than 1 now, to use a linear underestimation we offset it in such a way, that setting all nodes to the same integer value which still adheres to the capacity constraint has a value of 0 for the cut
             actualcap = remcap
             if len(biggestlist) < actualcap and len(biggestlist) > 0:
                 actualcap = remcap % len(biggestlist)
@@ -496,9 +498,10 @@ class TRS:
                 self._cuts_w_float - self._wmin,
                 self._wmax - self._cuts_w_float
             )
+            mask_close2maxdist = np.isclose(np.abs(drel), maxdist)
             for j in np.arange(self._wmin, self._wmax + 1):
                 mask_j = np.isclose(self._cuts_w_float + drel, j)
-                mask = mask_j & np.isclose(np.abs(drel), maxdist)
+                mask = mask_j & mask_close2maxdist
                 usescap.extend(np.nonzero(mask)[0].tolist())
                 allmask |= mask_j
             allmask = ~allmask
@@ -519,81 +522,97 @@ class TRS:
             gridnodes = ny * np.repeat(np.arange(bot, top, dtype=np.int64), right - left) \
                             + np.tile(np.arange(left, right, dtype=np.int64), top - bot)
             
+            # if fractional component is too small compared to grid, do not add cut
+            if len(nodes) <= 0.25 * len(gridnodes) or len(nodes) <= 1: 
+                return
+
             counterlist = np.bincount(
                 self._cuts_w_float[gridnodes].astype(np.int64) - wmin,
                 minlength=(wmax - wmin + 1)
             )
 
-            if len(nodes)>0.25*len(gridnodes) and len(nodes)>1: # if fractional component is too small compared to grid, do not add cut
-                complementcount=len(gridnodes)
-                for k in range(wmin,wmax+1):
-                    if complementcount> len(gridnodes)-counterlist[k-wmin]:
-                        complementcount = len(gridnodes)-counterlist[k-wmin]
-                        takenval = k
+            # get control value corresponding to smallest complement
+            idx = np.argmin(len(gridnodes) - counterlist)
+            complementcount = len(gridnodes) - counterlist[idx]
+            takenval = idx + wmin
 
-                #remove capacity spend outside fractional component from remcap if x[i] has minimal or maximal control value
-                for i in range(ny*nx):
-                    if i not in gridnodes:
-                        maxdist = max(w[i]-wmin, wmax -w[i])
-                        if round(abs(drel[i]) -maxdist) == 0:
-                            usescap.append(i)
-                            remcap-= round(abs(drel[i]))
-                
-                capoffset=0
-                actualcap=remcap
-                while actualcap > len(gridnodes) - complementcount:
-                    actualcap = actualcap - (len(gridnodes) -complementcount)
-                    capoffset+= len(gridnodes) - complementcount
-                
+            # remove capacity spent outside fractional component bounding box
+            # from remcap if x[i] + d[i] has minimal or maximal control value
+            # gridnodes_complement = np.setdiff1d(
+            #     np.arange(nx * ny),
+            #     gridnodes,
+            #     assume_unique=True
+            # )
+            # ucgc = gridnodes_complement[
+            #     np.isclose(
+            #         np.abs(drel[gridnodes_complement]), 
+            #         maxdist[gridnodes_complement])
+            #     ]
 
-                mykeys=[]
-                for i in range(bot,top):
-                    for j in range(left,right-1):
-                        mykeys.append( (j+ny*i, j+ny*i+1) )
-                for i in range(bot,top-1):
-                    for j in range(left,right):
-                        mykeys.append( (j+ny*i, j+ny*i+ny))
-                
-                
-        
-                lowerdel = math.floor(math.sqrt(actualcap))*math.floor(math.sqrt(actualcap)) #starting K
-        
-                
-                factor = min(top-bot,right-left, (math.ceil(math.sqrt(lowerdel)) + round(math.sqrt(lowerdel))), 2*(math.sqrt(max(0, (top-bot) * (right-left) - lowerdel-complementcount))))/lowerdel
-                for i in range(lowerdel+1,actualcap+1):
-                    factor = min(factor, min(top-bot,right-left, (math.ceil(math.sqrt(i)) + round(math.sqrt(i))), 2*(math.sqrt(max(0, (top-bot) * (right-left) - i-complementcount))))/i)
+            ucgc = ~np.isin(np.arange(nx*ny), gridnodes, assume_unique=True) \
+                & mask_close2maxdist
+
+            usescap.extend(np.nonzero(ucgc)[0].tolist())            
+            remcap -= int(np.linalg.norm(drel[ucgc], 1))
+            
+            actualcap = remcap
+            if actualcap > len(gridnodes) - complementcount:
+                actualcap = remcap % (len(gridnodes) - complementcount)
+            capoffset = remcap - actualcap
+
+            if actualcap == 0:
+                return
+
+    
+            # Vectorized construction of horizontal and vertical edge pairs
+            h_i = np.repeat(np.arange(bot, top), right - left - 1)
+            h_j = np.tile(np.arange(left, right - 1), top - bot)
+            h_node1 = h_j + ny * h_i
+            h_node2 = h_j + 1 + ny * h_i           
+            v_i = np.repeat(np.arange(bot, top - 1), right - left)
+            v_j = np.tile(np.arange(left, right), top - bot - 1)
+            v_node1 = v_j + ny * v_i
+            v_node2 = v_j + ny * (v_i + 1)
+            mykeys = list(zip(h_node1, h_node2)) + list(zip(v_node1, v_node2))
+            
+            lowerdel = math.floor(math.sqrt(actualcap))**2 #starting K
+  
+            
+            factor = min(top-bot,right-left, (math.ceil(math.sqrt(lowerdel)) + round(math.sqrt(lowerdel))), 2*(math.sqrt(max(0, (top-bot) * (right-left) - lowerdel-complementcount))))/lowerdel
+            for i in range(lowerdel+1,actualcap+1):
+                factor = min(factor, min(top-bot,right-left, (math.ceil(math.sqrt(i)) + round(math.sqrt(i))), 2*(math.sqrt(max(0, (top-bot) * (right-left) - i-complementcount))))/i)
 
 
-                #better to use d instead of delta but only possible if wmin or wmax previously
-                dset = set()
-                dslackset = set()
-                dsign = [1 for i in range(len(w))]
-                for i in gridnodes:
-                    if w[i]==wmin or w[i]== wmax:
-                        dset.add(i)
-                        if w[i]==wmax:
-                            dsign[i] = -1
-                    else:
-                        dslackset.add(i)
-                for i in usescap:
-                    if w[i]==wmin or w[i]== wmax:
-                        dset.add(i)
-                        if w[i]==wmax:
-                            dsign[i] = -1
-                    else:
-                        dslackset.add(i)
+            #better to use d instead of delta but only possible if wmin or wmax previously
+            dset = set()
+            dslackset = set()
+            dsign = [1 for i in range(len(w))]
+            for i in gridnodes:
+                if w[i]==wmin or w[i]== wmax:
+                    dset.add(i)
+                    if w[i]==wmax:
+                        dsign[i] = -1
+                else:
+                    dslackset.add(i)
+            for i in usescap:
+                if w[i]==wmin or w[i]== wmax:
+                    dset.add(i)
+                    if w[i]==wmax:
+                        dsign[i] = -1
+                else:
+                    dslackset.add(i)
 
-                # lhs: first term is the amount of jumps created if a given amount of capacity is spent (once if we can apply it only to delta and once if we can apply it on d), second term is the offset to tackle changes larger than a given integer (e.g change is 2.5 everywhere, then then capoffset is the size of the component (only parts with w[i]==takenval) times the integer 2)
-                # rhs: first term are the jumps (factor before is due to the definition of the zeta), second and third term are the big M terms which ensure that no integer point is cut off if less capacity is spend on nodes in usescap
-                model.cbCut(
-                    grb.quicksum(factor * model._dslack[i] for i in gridnodes if w[i] == takenval and i in dslackset) \
-                    + grb.quicksum(factor * dsign[i]*d[i] for i in gridnodes if w[i] ==takenval and i in dset) \
-                    - factor* capoffset \
-                    <= grb.quicksum((1.0/zetafactor[key])* myzetadic[key] for key in mykeys) \
-                    + (factor+2)* (Delta-remcap) - (factor+2)*  grb.quicksum( model._dslack[i] for i in usescap if i in dslackset) \
-                    - (factor+2)*  grb.quicksum( dsign[i]* d[i] for i in usescap if i in dset)
-                )
-                model._mycounterbox+=1
+            # lhs: first term is the amount of jumps created if a given amount of capacity is spent (once if we can apply it only to delta and once if we can apply it on d), second term is the offset to tackle changes larger than a given integer (e.g change is 2.5 everywhere, then then capoffset is the size of the component (only parts with w[i]==takenval) times the integer 2)
+            # rhs: first term are the jumps (factor before is due to the definition of the zeta), second and third term are the big M terms which ensure that no integer point is cut off if less capacity is spend on nodes in usescap
+            model.cbCut(
+                grb.quicksum(factor * model._dslack[i] for i in gridnodes if w[i] == takenval and i in dslackset) \
+                + grb.quicksum(factor * dsign[i]*d[i] for i in gridnodes if w[i] ==takenval and i in dset) \
+                - factor* capoffset \
+                <= grb.quicksum((1.0/zetafactor[key])* myzetadic[key] for key in mykeys) \
+                + (factor+2)* (Delta-remcap) - (factor+2)*  grb.quicksum( model._dslack[i] for i in usescap if i in dslackset) \
+                - (factor+2)*  grb.quicksum( dsign[i]* d[i] for i in usescap if i in dset)
+            )
+            model._mycounterbox+=1
                 
 
     def incb_tvh_lazyconstraints(self, model, where):
