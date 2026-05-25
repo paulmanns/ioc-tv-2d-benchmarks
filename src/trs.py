@@ -491,7 +491,7 @@ class TRS:
             nodes = []
 
             remcap = Delta 
-            usescap = []
+            lo_usescap = []
 
             allmask = np.full_like(drel, False, np.bool)
             maxdist = np.maximum(
@@ -502,7 +502,7 @@ class TRS:
             for j in np.arange(self._wmin, self._wmax + 1):
                 mask_j = np.isclose(self._cuts_w_float + drel, j)
                 mask = mask_j & mask_close2maxdist
-                usescap.extend(np.nonzero(mask)[0].tolist())
+                lo_usescap.append(np.nonzero(mask)[0])
                 allmask |= mask_j
             allmask = ~allmask
             nodes = np.nonzero(allmask)[0]
@@ -519,8 +519,8 @@ class TRS:
             #idea: Nodes with a different previous value always take the ideal value to minimize the number of jumps
             top = top + 1
             right = right + 1
-            gridnodes = ny * np.repeat(np.arange(bot, top, dtype=np.int64), right - left) \
-                            + np.tile(np.arange(left, right, dtype=np.int64), top - bot)
+            gridnodes = ny * np.repeat(np.arange(bot, top, dtype=np.intp), right - left) \
+                            + np.tile(np.arange(left, right, dtype=np.intp), top - bot)
             
             # if fractional component is too small compared to grid, do not add cut
             if len(nodes) <= 0.25 * len(gridnodes) or len(nodes) <= 1: 
@@ -552,7 +552,7 @@ class TRS:
             ucgc = ~np.isin(np.arange(nx*ny), gridnodes, assume_unique=True) \
                 & mask_close2maxdist
 
-            usescap.extend(np.nonzero(ucgc)[0].tolist())            
+            lo_usescap.append(np.nonzero(ucgc)[0])
             remcap -= int(np.linalg.norm(drel[ucgc], 1))
             
             actualcap = remcap
@@ -582,25 +582,17 @@ class TRS:
             for i in range(lowerdel+1,actualcap+1):
                 factor = min(factor, min(top-bot,right-left, (math.ceil(math.sqrt(i)) + round(math.sqrt(i))), 2*(math.sqrt(max(0, (top-bot) * (right-left) - i-complementcount))))/i)
 
+            usescap = np.unique(np.concatenate(lo_usescap, axis=0).astype(np.intp))
+            dsign = np.ones(self._cuts_w_float.shape)
+            max_mask = self._cuts_w_float == self._wmax
+            maxmin_mask = (self._cuts_w_float == self._wmin) | max_mask
+            
+            isin_tmp = np.isin(np.arange(nx*ny), 
+                               np.concatenate([gridnodes, usescap]))
 
-            #better to use d instead of delta but only possible if wmin or wmax previously
-            dset = set()
-            dslackset = set()
-            dsign = [1 for i in range(len(w))]
-            for i in gridnodes:
-                if w[i]==wmin or w[i]== wmax:
-                    dset.add(i)
-                    if w[i]==wmax:
-                        dsign[i] = -1
-                else:
-                    dslackset.add(i)
-            for i in usescap:
-                if w[i]==wmin or w[i]== wmax:
-                    dset.add(i)
-                    if w[i]==wmax:
-                        dsign[i] = -1
-                else:
-                    dslackset.add(i)
+            dset = np.nonzero(maxmin_mask & isin_tmp)[0]
+            dslackset = np.nonzero(~maxmin_mask & isin_tmp)[0]
+            dsign[max_mask & isin_tmp] = -1.
 
             # lhs: first term is the amount of jumps created if a given amount of capacity is spent (once if we can apply it only to delta and once if we can apply it on d), second term is the offset to tackle changes larger than a given integer (e.g change is 2.5 everywhere, then then capoffset is the size of the component (only parts with w[i]==takenval) times the integer 2)
             # rhs: first term are the jumps (factor before is due to the definition of the zeta), second and third term are the big M terms which ensure that no integer point is cut off if less capacity is spend on nodes in usescap
