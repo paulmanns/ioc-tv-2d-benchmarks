@@ -219,10 +219,8 @@ class TRS:
             self._ilp._myzetadic = myzetadic
             self._ilp._zetafactor = zetafactor
             self._ilp._Delta = self._Delta *self._vol_scal
-            self._ilp._wmin = self._wmin
-            self._ilp._wmax = self._wmax
-            self._ilp._n = n
-            self._ilp._m = m
+            self._cuts_ny = n
+            self._cuts_nx = m
             self._ilp._mycounterfull =0
             self._ilp._mycounterbox =0
             self._ilp._callcounterbox=0
@@ -343,14 +341,14 @@ class TRS:
                 and model._mycounterfull < self.FCCB_MAX_CUTS_APPLIED \
                 and model._callcounterfull % (10+5*model._mycounterfull) == 1 \
                 and model._callcounterfull < self.FCCB_MAX_CALLS:
-            ny=model._n
-            nx=model._m
+            ny = self._cuts_ny
+            nx = self._cuts_nx
             w= model._w
             
             zetafactor= model._zetafactor
             d=model._d
-            wmin= round(model._wmin)
-            wmax= round(model._wmax)
+            wmin = round(self._wmin)
+            wmax = round(self._wmax)
             Delta= round(model._Delta)
             myzetadic=model._myzetadic
             
@@ -360,7 +358,7 @@ class TRS:
 
             nodes = [] #nodes in frac component
             remcap = Delta 
-            usescap = [] #nodes outside of frac component using capacity to the fullest (if not to bound then capacity is assumed to be used inside frac component)
+            lo_usescap = [] #nodes outside of frac component using capacity to the fullest (if not to bound then capacity is assumed to be used inside frac component)
             wjnodes = [[] for i in range(wmax - wmin + 1)] #nodes with value j in frac comp
 
             allmask = np.full_like(drel, False, np.bool)
@@ -371,7 +369,7 @@ class TRS:
             for j in np.arange(self._wmin, self._wmax + 1):
                 mask_j = np.isclose(self._cuts_w_float + drel, j)
                 mask = mask_j & np.isclose(np.abs(drel), maxdist)
-                usescap.extend(np.nonzero(mask)[0].tolist())
+                lo_usescap.append(np.nonzero(mask)[0])
                 remcap -= np.linalg.norm(drel[mask], 1)
                 allmask |= mask_j
             allmask = ~allmask
@@ -407,12 +405,10 @@ class TRS:
                     actualcap,
                     Delta
                 )
-                newset = set()
-                for key in addcost.keys():
-                    if key[0]>-1:
-                        newset.add(key[0])
-                        newset.add(key[1])
-               
+                addcost = {k: v for k, v in addcost.items() if k[0] >= 0}
+
+                newset = np.unique(
+                    [x for key in addcost.keys() for x in key])             
                 
                 actualcap = remcap
                 if len(newset) < actualcap and len(newset) > 0:
@@ -430,30 +426,25 @@ class TRS:
                     else:
                         factor2=0
                     
-                    dset = set()
-                    dslackset = set()
-                    dsign = [1 for i in range(len(w))]
-                    for i in newset:
-                        if w[i]==wmin or w[i]== wmax:
-                            dset.add(i)
-                            if w[i]==wmax:
-                                dsign[i] = -1
-                        else:
-                            dslackset.add(i)
-                    for i in usescap:
-                        if w[i]==wmin or w[i]== wmax:
-                            dset.add(i)
-                            if w[i]==wmax:
-                                dsign[i] = -1
-                        else:
-                            dslackset.add(i)
+                    usescap = np.unique(np.concatenate(lo_usescap, axis=0).astype(np.intp))
+                    dsign = np.ones(self._cuts_w_float.shape)
+                    max_mask = self._cuts_w_float == self._wmax
+                    maxmin_mask = (self._cuts_w_float == self._wmin) | max_mask
+                    
+                    isin_tmp = np.isin(np.arange(nx*ny), 
+                                    np.concatenate([newset, usescap]))
+
+                    dset = np.nonzero(maxmin_mask & isin_tmp)[0]
+                    dslackset = np.nonzero(~maxmin_mask & isin_tmp)[0]
+                    dsign[max_mask & isin_tmp] = -1.
+
                     # lhs: first term is the amount of jumps created if a given amount of capacity is spent  (once if we can apply it only to delta and once if we can apply it on d), second term is the offset to tackle changes larger than a given integer (e.g change is 2.5 everywhere, then then capoffset is the size of the component (only parts with w[i]==takenval) times the integer 2)
                     # rhs: first term are the jumps (factor before is due to the definition of the zeta and the weights from the shortest paths (weights double thats why 0.5 factor)), second and third term are the big M terms which ensure that no integer point is cut off if less capacity is spend on nodes in usescap
                     model.cbCut(
                         grb.quicksum(factor * model._dslack[i] for i in newset if i in dslackset) \
                         + grb.quicksum(factor * dsign[i]*d[i] for i in newset if i in dset) \
                         - factor * capoffset \
-                        <= grb.quicksum(0.5* addcost[key] *(1.0/zetafactor[key])* myzetadic[key] for key in addcost.keys() if key[0]>-1) \
+                        <= grb.quicksum(0.5* addcost_value *(1.0/zetafactor[key])* myzetadic[key] for key, addcost_value in addcost.items()) \
                         - grb.quicksum(factor2 * model._dslack[i] for i in usescap if i in dslackset) \
                         - grb.quicksum(factor2 * dsign[i]*d[i] for i in usescap if i in dset) \
                         + factor2 * (Delta - remcap)
@@ -470,23 +461,17 @@ class TRS:
                 and model._mycounterbox < self.BBCB_MAX_CUTS_APPLIED \
                 and model._callcounterbox % (10 + 5*model._mycounterbox) == 1 \
                 and model._callcounterbox < self.BBCB_MAX_CALLS:
-            ny=model._n
-            nx=model._m
-            w= model._w
+            ny = self._cuts_ny
+            nx = self._cuts_nx
             zetafactor= model._zetafactor
             d=model._d
-            wmin= round(model._wmin)
-            wmax=round(model._wmax)
+            wmin = round(self._wmin)
+            wmax = round(self._wmax)
 
             Delta= round(model._Delta)
             myzetadic=model._myzetadic
                         
-            #drel = model.cbGetNodeRel(d)
             drel = np.array(model.cbGetNodeRel(d))
-
-            # for i in range(len(drel)):
-            #     assert drel[i] == drel_[i]
-
 
             nodes = []
 
@@ -534,20 +519,10 @@ class TRS:
             # get control value corresponding to smallest complement
             idx = np.argmin(len(gridnodes) - counterlist)
             complementcount = len(gridnodes) - counterlist[idx]
-            takenval = idx + wmin
+            takenval = idx + self._wmin
 
             # remove capacity spent outside fractional component bounding box
             # from remcap if x[i] + d[i] has minimal or maximal control value
-            # gridnodes_complement = np.setdiff1d(
-            #     np.arange(nx * ny),
-            #     gridnodes,
-            #     assume_unique=True
-            # )
-            # ucgc = gridnodes_complement[
-            #     np.isclose(
-            #         np.abs(drel[gridnodes_complement]), 
-            #         maxdist[gridnodes_complement])
-            #     ]
 
             ucgc = ~np.isin(np.arange(nx*ny), gridnodes, assume_unique=True) \
                 & mask_close2maxdist
@@ -597,8 +572,14 @@ class TRS:
             # lhs: first term is the amount of jumps created if a given amount of capacity is spent (once if we can apply it only to delta and once if we can apply it on d), second term is the offset to tackle changes larger than a given integer (e.g change is 2.5 everywhere, then then capoffset is the size of the component (only parts with w[i]==takenval) times the integer 2)
             # rhs: first term are the jumps (factor before is due to the definition of the zeta), second and third term are the big M terms which ensure that no integer point is cut off if less capacity is spend on nodes in usescap
             model.cbCut(
-                grb.quicksum(factor * model._dslack[i] for i in gridnodes if w[i] == takenval and i in dslackset) \
-                + grb.quicksum(factor * dsign[i]*d[i] for i in gridnodes if w[i] ==takenval and i in dset) \
+                grb.quicksum( \
+                    factor * model._dslack[i] \
+                    for i in gridnodes \
+                    if self._cuts_w_float[i] == takenval and i in dslackset) \
+                + grb.quicksum( \
+                    factor * dsign[i]*d[i] \
+                    for i in gridnodes \
+                    if self._cuts_w_float[i] == takenval and i in dset) \
                 - factor* capoffset \
                 <= grb.quicksum((1.0/zetafactor[key])* myzetadic[key] for key in mykeys) \
                 + (factor+2)* (Delta-remcap) - (factor+2)*  grb.quicksum( model._dslack[i] for i in usescap if i in dslackset) \
