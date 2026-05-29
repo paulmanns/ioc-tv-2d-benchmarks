@@ -172,7 +172,7 @@ class TRS:
                 grb.quicksum(self._tv_bnd_slack) <= self._V_bnd
             )
 
-        self._ilp._scaledelta = self._vol_scal
+        self._cuts_scaledelta = self._vol_scal
        
         if self._cuts:
             mylist= [[round(10000000*self._tve._dof2ctr[self._dof_indices[i]][0]), round(10000000*self._tve._dof2ctr[self._dof_indices[i]][1]), i] for i in range(len(self._dof_indices))]  #not ideal change?
@@ -189,28 +189,27 @@ class TRS:
                 ogtosqr[mylist[i][2]] = i
                 
             
-            if self._cuts:
-                myzetadic={}
-                zetafactor={}
-                index = self._tve._ido_csr[:, self._dof_indices].nonzero()
-                coord = 0
-                csrmatrix = self._tve._ido_csr[:, self._dof_indices]
-                for i in range(csrmatrix.shape[0]):
-                    counter=0
-                    while (coord< len(index[0]) and index[0][coord] <= i):
-                        coord +=1
-                        counter +=1
-                    if (counter ==2):
-                        entry1= index[1][coord-2]
-                        entry2 = index[1][coord-1] 
-                        val1 = ogtosqr[entry1]
-                        val2 = ogtosqr[entry2]
-                        if val1< val2:
-                            myzetadic[(val1,val2)] = self._tv_int_slack[i]
-                            zetafactor[(val1,val2)] = abs(csrmatrix.data[coord-2])
-                        else:
-                            myzetadic[(val2,val1)] = self._tv_int_slack[i]
-                            zetafactor[(val2,val1)] = abs(csrmatrix.data[coord-2])
+            myzetadic={}
+            zetafactor={}
+            index = self._tve._ido_csr[:, self._dof_indices].nonzero()
+            coord = 0
+            csrmatrix = self._tve._ido_csr[:, self._dof_indices]
+            for i in range(csrmatrix.shape[0]):
+                counter=0
+                while (coord< len(index[0]) and index[0][coord] <= i):
+                    coord +=1
+                    counter +=1
+                if (counter ==2):
+                    entry1= index[1][coord-2]
+                    entry2 = index[1][coord-1] 
+                    val1 = ogtosqr[entry1]
+                    val2 = ogtosqr[entry2]
+                    if val1< val2:
+                        myzetadic[(val1,val2)] = self._tv_int_slack[i]
+                        zetafactor[(val1,val2)] = abs(csrmatrix.data[coord-2])
+                    else:
+                        myzetadic[(val2,val1)] = self._tv_int_slack[i]
+                        zetafactor[(val2,val1)] = abs(csrmatrix.data[coord-2])
             
             self._ilp._d = [self._d[sqrtoog[i]].item()  for i in range(n*m)]
             self._ilp._dslack = [self._d_slack[sqrtoog[i]].item()  for i in range(n*m)]
@@ -221,15 +220,15 @@ class TRS:
             self._ilp._Delta = self._Delta *self._vol_scal
             self._cuts_ny = n
             self._cuts_nx = m
-            self._ilp._mycounterfull =0
-            self._ilp._mycounterbox =0
-            self._ilp._callcounterbox=0
-            self._ilp._callcounterfull=0
-                            
-    
+            self._cuts_full_applied_ctr = 0
+            self._cuts_box_applied_ctr = 0
+            self._cuts_full_call_ctr = 0
+            self._cuts_box_call_ctr = 0
+
+
     def update_radius(self, Delta):
         self._Delta = Delta
-        self._ilp._Delta = Delta * self._ilp._scaledelta
+        self._ilp._Delta = Delta * self._cuts_scaledelta
         self._ilp.addConstr(
             self._vol_scal * self._vol_vec[self._dof_indices] @ self._d_slack 
             <= self._vol_scal * self._Delta
@@ -334,16 +333,15 @@ class TRS:
     def incb_fullyconnected_cuttingplanes(self, model, where):
         if where == grb.GRB.Callback.MIPNODE \
                 and model.cbGet(grb.GRB.Callback.MIPNODE_STATUS) == grb.GRB.OPTIMAL:
-            model._callcounterfull+=1
+            self._cuts_full_call_ctr+=1
 
         if where == grb.GRB.Callback.MIPNODE \
                 and model.cbGet(grb.GRB.Callback.MIPNODE_STATUS) == grb.GRB.OPTIMAL \
-                and model._mycounterfull < self.FCCB_MAX_CUTS_APPLIED \
-                and model._callcounterfull % (10+5*model._mycounterfull) == 1 \
-                and model._callcounterfull < self.FCCB_MAX_CALLS:
+                and self._cuts_full_applied_ctr < self.FCCB_MAX_CUTS_APPLIED \
+                and self._cuts_full_call_ctr % (10 + 5*self._cuts_full_applied_ctr) == 1 \
+                and self._cuts_full_call_ctr < self.FCCB_MAX_CALLS:
             ny = self._cuts_ny
             nx = self._cuts_nx
-            w= model._w
             
             zetafactor= model._zetafactor
             d=model._d
@@ -396,71 +394,82 @@ class TRS:
             capoffset = remcap - actualcap
 
             # we only want to add a cut if the capacity is not to small or large compared to the component
-            if 0.1*len(biggestlist)< actualcap and actualcap<0.9*len(biggestlist):
-                addcost = calc_weights.calc_weights(
-                    len(biggestlist),
-                    biggestlist,
-                    ny,
-                    ny*nx,
-                    actualcap,
-                    Delta
-                )
-                addcost = {k: v for k, v in addcost.items() if k[0] >= 0}
+            if 0.1*len(biggestlist) >= actualcap or actualcap >= 0.9*len(biggestlist):
+                return
+            
+            addcost = calc_weights.calc_weights(
+                len(biggestlist),
+                biggestlist,
+                ny,
+                ny*nx,
+                actualcap,
+                Delta
+            )
+            addcost = {k: v for k, v in addcost.items() if k[0] >= 0}
 
-                newset = np.unique(
-                    [x for key in addcost.keys() for x in key])             
-                
-                actualcap = remcap
-                if len(newset) < actualcap and len(newset) > 0:
-                    actualcap = remcap % len(newset)
-                capoffset = remcap - actualcap
+            newset = np.unique(
+                [x for key in addcost.keys() for x in key])             
+            
+            actualcap = remcap
+            if len(newset) < actualcap and len(newset) > 0:
+                actualcap = remcap % len(newset)
+            capoffset = remcap - actualcap
 
-                
-                if 0.1*len(newset) < actualcap and actualcap < 0.9*len(newset):
-                    a1 = max(0,actualcap * (len(newset)-actualcap))
-                    ell = min(len(newset),Delta-capoffset)  #Delta-capoffset
-                    factor = a1/actualcap
-                    if ell-actualcap>0:
-                        a2 = max(0, ell *(len(newset)-ell))
-                        factor2 = (a1-a2)/(ell-actualcap) + factor
-                    else:
-                        factor2=0
-                    
-                    usescap = np.unique(np.concatenate(lo_usescap, axis=0).astype(np.intp))
-                    dsign = np.ones(self._cuts_w_float.shape)
-                    max_mask = self._cuts_w_float == self._wmax
-                    maxmin_mask = (self._cuts_w_float == self._wmin) | max_mask
-                    
-                    isin_tmp = np.isin(np.arange(nx*ny), 
-                                    np.concatenate([newset, usescap]))
+            
+            if 0.1*len(newset) >= actualcap or actualcap >= 0.9*len(newset):
+                return
+            a1 = max(0,actualcap * (len(newset)-actualcap))
+            ell = min(len(newset),Delta-capoffset)  #Delta-capoffset
+            factor = a1/actualcap
+            if ell-actualcap>0:
+                a2 = max(0, ell *(len(newset)-ell))
+                factor2 = (a1-a2)/(ell-actualcap) + factor
+            else:
+                factor2=0
+        
+            # by construction usescap is unique
+            usescap = np.unique(np.concatenate(lo_usescap, axis=0).astype(np.intp))
+            # assert np.linalg.norm(np.unique(usescap) - usescap) == 0.
 
-                    dset = np.nonzero(maxmin_mask & isin_tmp)[0]
-                    dslackset = np.nonzero(~maxmin_mask & isin_tmp)[0]
-                    dsign[max_mask & isin_tmp] = -1.
+            dsign = np.ones(self._cuts_w_float.shape)
+            max_mask = self._cuts_w_float == self._wmax
+            maxmin_mask = (self._cuts_w_float == self._wmin) | max_mask
+            
+            # create two different
+            isin_newset = np.isin(np.arange(nx*ny), newset, assume_unique=True)
+            isin_usescap = np.isin(np.arange(nx*ny), usescap, assume_unique=True)
 
-                    # lhs: first term is the amount of jumps created if a given amount of capacity is spent  (once if we can apply it only to delta and once if we can apply it on d), second term is the offset to tackle changes larger than a given integer (e.g change is 2.5 everywhere, then then capoffset is the size of the component (only parts with w[i]==takenval) times the integer 2)
-                    # rhs: first term are the jumps (factor before is due to the definition of the zeta and the weights from the shortest paths (weights double thats why 0.5 factor)), second and third term are the big M terms which ensure that no integer point is cut off if less capacity is spend on nodes in usescap
-                    model.cbCut(
-                        grb.quicksum(factor * model._dslack[i] for i in newset if i in dslackset) \
-                        + grb.quicksum(factor * dsign[i]*d[i] for i in newset if i in dset) \
-                        - factor * capoffset \
-                        <= grb.quicksum(0.5* addcost_value *(1.0/zetafactor[key])* myzetadic[key] for key, addcost_value in addcost.items()) \
-                        - grb.quicksum(factor2 * model._dslack[i] for i in usescap if i in dslackset) \
-                        - grb.quicksum(factor2 * dsign[i]*d[i] for i in usescap if i in dset) \
-                        + factor2 * (Delta - remcap)
-                    )
-                    model._mycounterfull+=1
+            dset_newset = np.nonzero(maxmin_mask & isin_newset)[0]
+            dset_usescap = np.nonzero(maxmin_mask & isin_usescap)[0]
+            dslackset_newset = np.nonzero(~maxmin_mask & isin_newset)[0]
+            dslackset_usescap = np.nonzero(~maxmin_mask & isin_usescap)[0]
+
+            dsign[max_mask & (isin_newset | isin_usescap)] = -1.
+
+            # lhs: first term is the amount of jumps created if a given amount of capacity is spent  (once if we can apply it only to delta and once if we can apply it on d), second term is the offset to tackle changes larger than a given integer (e.g change is 2.5 everywhere, then then capoffset is the size of the component (only parts with w[i]==takenval) times the integer 2)
+            # rhs: first term are the jumps (factor before is due to the definition of the zeta and the weights from the shortest paths (weights double thats why 0.5 factor)), second and third term are the big M terms which ensure that no integer point is cut off if less capacity is spend on nodes in usescap
+            model.cbCut(
+                grb.quicksum(factor * model._dslack[i] for i in dslackset_newset) \
+                + grb.quicksum(factor * dsign[i]*d[i] for i in dset_newset) \
+                - factor * capoffset \
+                <= grb.quicksum(0.5* addcost_value *(1.0/zetafactor[key])* myzetadic[key] 
+                                for key, addcost_value in addcost.items()) \
+                - grb.quicksum(factor2 * model._dslack[i] for i in dslackset_usescap) \
+                - grb.quicksum(factor2 * dsign[i]*d[i] for i in dset_usescap) \
+                + factor2 * (Delta - remcap)
+            )
+            self._cuts_full_applied_ctr += 1
    
         
     def incb_boxcuttingplanes(self, model, where):
         if where == grb.GRB.Callback.MIPNODE \
                 and model.cbGet(grb.GRB.Callback.MIPNODE_STATUS) == grb.GRB.OPTIMAL:
-            model._callcounterbox+=1
+            self._cuts_box_call_ctr+=1
         if where == grb.GRB.Callback.MIPNODE \
                 and model.cbGet(grb.GRB.Callback.MIPNODE_STATUS) == grb.GRB.OPTIMAL \
-                and model._mycounterbox < self.BBCB_MAX_CUTS_APPLIED \
-                and model._callcounterbox % (10 + 5*model._mycounterbox) == 1 \
-                and model._callcounterbox < self.BBCB_MAX_CALLS:
+                and self._cuts_box_applied_ctr < self.BBCB_MAX_CUTS_APPLIED \
+                and self._cuts_box_call_ctr % (10 + 5*self._cuts_box_applied_ctr) == 1 \
+                and self._cuts_box_call_ctr < self.BBCB_MAX_CALLS:
             ny = self._cuts_ny
             nx = self._cuts_nx
             zetafactor= model._zetafactor
@@ -585,7 +594,7 @@ class TRS:
                 + (factor+2)* (Delta-remcap) - (factor+2)*  grb.quicksum( model._dslack[i] for i in usescap if i in dslackset) \
                 - (factor+2)*  grb.quicksum( dsign[i]* d[i] for i in usescap if i in dset)
             )
-            model._mycounterbox+=1
+            self._cuts_box_applied_ctr += 1
                 
 
     def incb_tvh_lazyconstraints(self, model, where):
@@ -676,10 +685,10 @@ class TRS:
         self._reg_offset = reg_offset
         
         if self._cuts:
-            self._ilp._mycounterfull =0
-            self._ilp._mycounterbox =0
-            self._ilp._callcounterbox=0
-            self._ilp._callcounterfull=0
+            self._cuts_full_applied_ctr = 0
+            self._cuts_box_applied_ctr = 0
+            self._cuts_full_call_ctr = 0
+            self._cuts_box_call_ctr = 0
         if self._tvh is not None:
             if self._tvh_lazy:
                 self.start_time = time.time()
