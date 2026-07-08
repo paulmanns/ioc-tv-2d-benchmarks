@@ -16,7 +16,6 @@
 using namespace std;
 
 
-
 map<pair<int,int>, double> calc_weights(int nodecount2,const std::vector<int>&  nodes2,int n,int N, double remcap, int Delta){
     set<int> orderednodes2;
     for (int ele : nodes2) {
@@ -99,8 +98,6 @@ map<pair<int,int>, double> calc_weights(int nodecount2,const std::vector<int>&  
     for (int i=0;i<nodecount;i++) {
         if (orderednodes.count(nodes[i]+1)>0 and (nodes[i]+1)%n>0) {
             addcost[make_pair(nodes[i],nodes[i]+1)]=2;
-            //cout<<nodes[i]<<nodes[i]+1<<endl;
-
         }
         if (orderednodes.count(nodes[i]+n)>0 and (nodes[i]+n)<N) {
             addcost[make_pair(nodes[i],nodes[i]+n)]=2;
@@ -110,7 +107,6 @@ map<pair<int,int>, double> calc_weights(int nodecount2,const std::vector<int>&  
     queue<int>evenqueue;
     queue<int>oddqueue;
     for (int i=0;i<nodecount;i++) {
-        //cout<<i<<endl;
         int mode =0;
         vector<int> prevvec(N,-1);
         priority_queue<pair<int,int>> prio;
