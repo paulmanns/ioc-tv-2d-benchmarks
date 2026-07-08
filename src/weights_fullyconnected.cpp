@@ -210,9 +210,7 @@ map<pair<int,int>, double> calc_weights(int nodecount2,const std::vector<int>&  
             }
         }
         if (count<nodecount) {
-            //cout<<count<<"n:"<<i<<","<<nodes[i]<<endl;
             addcost[make_pair(-1,-1)] = -1;
-            //break;
         }
         
         while (!prio.empty()) {
@@ -232,11 +230,8 @@ map<pair<int,int>, double> calc_weights(int nodecount2,const std::vector<int>&  
             children[prevvec[current]] = children[prevvec[current]] + children[current];
    
         }
-  
-    
     }
     return addcost;
-    
 }
 
 PYBIND11_MODULE(calc_weights, m) {

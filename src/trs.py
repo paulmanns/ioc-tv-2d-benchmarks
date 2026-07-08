@@ -766,9 +766,4 @@ class TRS:
             return len(self._dof_indices)
         elif select_crit == "uniform":
             return 1
-        
-#TODO: scaling
-#TODO: add cuts
-#TODO: add primal heuristic
-#TODO: pass tv and tvh through opt?
 
