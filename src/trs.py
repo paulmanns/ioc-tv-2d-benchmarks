@@ -172,10 +172,22 @@ class TRS:
             self._ilp.addConstr(
                 grb.quicksum(self._tv_bnd_slack) <= self._V_bnd
             )
-
-        self._cuts_scaledelta = self._vol_scal
-       
+      
         if self._cuts:
+            hx = (np.max(self._tve._xlim) - np.min(self._tve._xlim)) / self._tve._nx
+            hy = (np.max(self._tve._ylim) - np.min(self._tve._ylim)) / self._tve._ny
+            
+            xmin = np.min(self._tve._dof2ctr[self._dof_indices, 0])
+            xmax = np.max(self._tve._dof2ctr[self._dof_indices, 0])
+
+            ymin = np.min(self._tve._dof2ctr[self._dof_indices, 1])
+            ymax = np.max(self._tve._dof2ctr[self._dof_indices, 1])
+
+            nx = np.rint(1 + (xmax - xmin) / hx).astype(np.int32)
+            ny = np.rint(1 + (ymax - ymin) / hy).astype(np.int32)
+
+
+
             mylist= [[round(10000000*self._tve._dof2ctr[self._dof_indices[i]][0]), round(10000000*self._tve._dof2ctr[self._dof_indices[i]][1]), i] for i in range(len(self._dof_indices))]  #not ideal change?
             myw = [self._w_vec[self._dof_indices[i]] for i in range(self._dof_indices.size)]
             mylist.sort(key=lambda i: (i[0], i[1]))
@@ -189,6 +201,9 @@ class TRS:
                 sqrtoog[i]=mylist[i][2]
                 ogtosqr[mylist[i][2]] = i
                 
+
+            assert nx == m
+            assert ny == n
             
             myzetadic={}
             zetafactor={}
@@ -380,11 +395,11 @@ class TRS:
             # Determine which previous entry we choose -> the one of the
             # largest component / most nodes with the same previous value 
             # in the fractional component
-            longest = 0        
+            length_of_largest = 0        
             wjnodes_largest=[]   
-            for i in range(wmin,wmax+1):
-                if len(wjnodes[i]) > longest:
-                    longest = len(wjnodes[i])
+            for i in range(0, wmax - wmin + 1):
+                if len(wjnodes[i]) > length_of_largest:
+                    length_of_largest = len(wjnodes[i])
                     wjnodes_largest = wjnodes[i]   
             
             # It can happen that the capacity is larger than the whole 
@@ -565,9 +580,9 @@ class TRS:
             lowerdel = math.floor(math.sqrt(actualcap))**2 #starting K
   
             
-            factor = min(top-bot,right-left, (math.ceil(math.sqrt(lowerdel)) + round(math.sqrt(lowerdel))), 2*(math.sqrt(max(0, (top-bot) * (right-left) - lowerdel-complementcount))))/lowerdel
+            kappa_rho = min(top-bot,right-left, (math.ceil(math.sqrt(lowerdel)) + round(math.sqrt(lowerdel))), 2*(math.sqrt(max(0, (top-bot) * (right-left) - lowerdel-complementcount))))/lowerdel
             for i in range(lowerdel+1,actualcap+1):
-                factor = min(factor, min(top-bot,right-left, (math.ceil(math.sqrt(i)) + round(math.sqrt(i))), 2*(math.sqrt(max(0, (top-bot) * (right-left) - i-complementcount))))/i)
+                kappa_rho = min(kappa_rho, min(top-bot,right-left, (math.ceil(math.sqrt(i)) + round(math.sqrt(i))), 2*(math.sqrt(max(0, (top-bot) * (right-left) - i-complementcount))))/i)
 
             usescap = np.unique(np.concatenate(lo_usescap, axis=0).astype(np.intp))
             dsign = np.ones(self._cuts_w_float.shape)
@@ -581,21 +596,24 @@ class TRS:
             dslackset = np.nonzero(~maxmin_mask & isin_tmp)[0]
             dsign[max_mask & isin_tmp] = -1.
 
+            bigM = kappa_rho + 2
+
             # lhs: first term is the amount of jumps created if a given amount of capacity is spent (once if we can apply it only to delta and once if we can apply it on d), second term is the offset to tackle changes larger than a given integer (e.g change is 2.5 everywhere, then then capoffset is the size of the component (only parts with w[i]==takenval) times the integer 2)
             # rhs: first term are the jumps (factor before is due to the definition of the zeta), second and third term are the big M terms which ensure that no integer point is cut off if less capacity is spend on nodes in usescap
             model.cbCut(
                 grb.quicksum( \
-                    factor * model._dslack[i] \
+                    kappa_rho * model._dslack[i] \
                     for i in gridnodes \
                     if self._cuts_w_float[i] == takenval and i in dslackset) \
                 + grb.quicksum( \
-                    factor * dsign[i]*d[i] \
+                    kappa_rho * dsign[i]*d[i] \
                     for i in gridnodes \
                     if self._cuts_w_float[i] == takenval and i in dset) \
-                - factor* capoffset \
+                - kappa_rho* capoffset \
                 <= grb.quicksum((1.0/zetafactor[key])* myzetadic[key] for key in mykeys) \
-                + (factor+2)* (Delta-remcap) - (factor+2)*  grb.quicksum( model._dslack[i] for i in usescap if i in dslackset) \
-                - (factor+2)*  grb.quicksum( dsign[i]* d[i] for i in usescap if i in dset)
+                + bigM * (Delta-remcap) \
+                - bigM *  grb.quicksum( model._dslack[i] for i in usescap if i in dslackset) \
+                - bigM *  grb.quicksum( dsign[i]* d[i] for i in usescap if i in dset)
             )
             self._cuts_box_applied_ctr += 1
                 
