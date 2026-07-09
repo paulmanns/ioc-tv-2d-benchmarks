@@ -44,6 +44,7 @@ class TRS:
         self._dof_indices = np.arange(w_vec.size, dtype=np.intp) \
             if dof_indices is None else dof_indices
         self._compute_rounded_initialization = True
+        self._scaled_Delta = self._Delta *self._vol_scal        
 
         assert ((wmin <= w_vec) & (w_vec <= wmax)).all()
         assert (np.rint(self._w_vec) == self._w_vec).all()
@@ -217,7 +218,6 @@ class TRS:
             self._cuts_w_float = np.array(self._ilp._w)
             self._ilp._myzetadic = myzetadic
             self._ilp._zetafactor = zetafactor
-            self._ilp._Delta = self._Delta *self._vol_scal
             self._cuts_ny = n
             self._cuts_nx = m
             self._cuts_full_applied_ctr = 0
@@ -228,7 +228,7 @@ class TRS:
 
     def update_radius(self, Delta):
         self._Delta = Delta
-        self._ilp._Delta = Delta * self._cuts_scaledelta
+        self._scaled_Delta = self._Delta * self._vol_scal
         self._ilp.addConstr(
             self._vol_scal * self._vol_vec[self._dof_indices] @ self._d_slack 
             <= self._vol_scal * self._Delta
@@ -347,7 +347,7 @@ class TRS:
             d=model._d
             wmin = round(self._wmin)
             wmax = round(self._wmax)
-            Delta= round(model._Delta)
+            Delta = round(self._scaled_Delta)
             myzetadic=model._myzetadic
             
             
@@ -377,86 +377,89 @@ class TRS:
             for j in range(0, wmax - wmin + 1):
                 wjnodes[j] = nodes[self._cuts_w_float[nodes] == wmin + j].tolist()
 
-            #determine which previous entry we choose, only work on the largest connected component of this value         
-            longest=0        
-            biggestlist=[]   
+            # Determine which previous entry we choose -> the one of the
+            # largest component / most nodes with the same previous value 
+            # in the fractional component
+            longest = 0        
+            wjnodes_largest=[]   
             for i in range(wmin,wmax+1):
                 if len(wjnodes[i]) > longest:
                     longest = len(wjnodes[i])
-                    biggestlist = wjnodes[i]   
+                    wjnodes_largest = wjnodes[i]   
             
-            #it could be the case that the capacity is larger than the whole
-            # fractional component, but we might have capacity consumption of
-            # more than 1 now, to use a linear underestimation we offset it in such a way, that setting all nodes to the same integer value which still adheres to the capacity constraint has a value of 0 for the cut
+            # It can happen that the capacity is larger than the whole 
+            # fractional component, but we have capacity consumption of
+            # more than 1 in some entries. To use a linear underestimation,
+            # we offset it in such a way, that setting all nodes to the same
+            # integer value which still adheres to the capacity constraint has 
+            # a value of 0 for the cut.
             actualcap = remcap
-            if len(biggestlist) < actualcap and len(biggestlist) > 0:
-                actualcap = remcap % len(biggestlist)
+            if len(wjnodes_largest) < actualcap and len(wjnodes_largest) > 0:
+                actualcap = remcap % len(wjnodes_largest)
             capoffset = remcap - actualcap
 
             # we only want to add a cut if the capacity is not to small or large compared to the component
-            if 0.1*len(biggestlist) >= actualcap or actualcap >= 0.9*len(biggestlist):
+            if 0.1*len(wjnodes_largest) >= actualcap or actualcap >= 0.9*len(wjnodes_largest):
                 return
             
-            addcost = calc_weights.calc_weights(
-                len(biggestlist),
-                biggestlist,
+            G_added_costs = calc_weights.calc_weights(
+                len(wjnodes_largest),
+                wjnodes_largest,
                 ny,
                 ny*nx,
                 actualcap,
                 Delta
             )
-            addcost = {k: v for k, v in addcost.items() if k[0] >= 0}
+            G_added_costs = {k: v for k, v in G_added_costs.items() if k[0] >= 0}
 
-            newset = np.unique(
-                [x for key in addcost.keys() for x in key])             
+            G = np.unique(
+                [x for key in G_added_costs.keys() for x in key])             
             
             actualcap = remcap
-            if len(newset) < actualcap and len(newset) > 0:
-                actualcap = remcap % len(newset)
+            if len(G) < actualcap and len(G) > 0:
+                actualcap = remcap % len(G)
             capoffset = remcap - actualcap
 
             
-            if 0.1*len(newset) >= actualcap or actualcap >= 0.9*len(newset):
+            if 0.1*len(G) >= actualcap or actualcap >= 0.9*len(G):
                 return
-            a1 = max(0,actualcap * (len(newset)-actualcap))
-            ell = min(len(newset),Delta-capoffset)  #Delta-capoffset
-            factor = a1/actualcap
+            a1 = max(0,actualcap * (len(G)-actualcap))
+            ell = min(len(G),Delta-capoffset) 
+            rho = a1/actualcap
             if ell-actualcap>0:
-                a2 = max(0, ell *(len(newset)-ell))
-                factor2 = (a1-a2)/(ell-actualcap) + factor
+                a2 = max(0, ell *(len(G)-ell))
+                bigM = (a1-a2)/(ell-actualcap) + rho
             else:
-                factor2=0
+                bigM = 0
         
             # by construction usescap is unique
-            usescap = np.unique(np.concatenate(lo_usescap, axis=0).astype(np.intp))
-            # assert np.linalg.norm(np.unique(usescap) - usescap) == 0.
+            uses_cap = np.unique(np.concatenate(lo_usescap, axis=0).astype(np.intp))
 
             dsign = np.ones(self._cuts_w_float.shape)
             max_mask = self._cuts_w_float == self._wmax
             maxmin_mask = (self._cuts_w_float == self._wmin) | max_mask
             
-            # create two different
-            isin_newset = np.isin(np.arange(nx*ny), newset, assume_unique=True)
-            isin_usescap = np.isin(np.arange(nx*ny), usescap, assume_unique=True)
+            isin_G = np.isin(np.arange(nx*ny), G, assume_unique=True)
+            isin_uses_cap = np.isin(np.arange(nx*ny), uses_cap, assume_unique=True)
 
-            dset_newset = np.nonzero(maxmin_mask & isin_newset)[0]
-            dset_usescap = np.nonzero(maxmin_mask & isin_usescap)[0]
-            dslackset_newset = np.nonzero(~maxmin_mask & isin_newset)[0]
-            dslackset_usescap = np.nonzero(~maxmin_mask & isin_usescap)[0]
+            dset_G = np.nonzero(maxmin_mask & isin_G)[0]
+            dset_uses_cap = np.nonzero(maxmin_mask & isin_uses_cap)[0]
+            dslackset_G = np.nonzero(~maxmin_mask & isin_G)[0]
+            dslackset_uses_cap = np.nonzero(~maxmin_mask & isin_uses_cap)[0]
 
-            dsign[max_mask & (isin_newset | isin_usescap)] = -1.
+            dsign[max_mask & (isin_G | isin_uses_cap)] = -1.
 
             # lhs: first term is the amount of jumps created if a given amount of capacity is spent  (once if we can apply it only to delta and once if we can apply it on d), second term is the offset to tackle changes larger than a given integer (e.g change is 2.5 everywhere, then then capoffset is the size of the component (only parts with w[i]==takenval) times the integer 2)
             # rhs: first term are the jumps (factor before is due to the definition of the zeta and the weights from the shortest paths (weights double thats why 0.5 factor)), second and third term are the big M terms which ensure that no integer point is cut off if less capacity is spend on nodes in usescap
             model.cbCut(
-                grb.quicksum(factor * model._dslack[i] for i in dslackset_newset) \
-                + grb.quicksum(factor * dsign[i]*d[i] for i in dset_newset) \
-                - factor * capoffset \
+                grb.quicksum(rho * model._dslack[i] for i in dslackset_G) \
+                + grb.quicksum(rho * dsign[i]*d[i] for i in dset_G) \
+                - rho * capoffset \
                 <= grb.quicksum(0.5* addcost_value *(1.0/zetafactor[key])* myzetadic[key] 
-                                for key, addcost_value in addcost.items()) \
-                - grb.quicksum(factor2 * model._dslack[i] for i in dslackset_usescap) \
-                - grb.quicksum(factor2 * dsign[i]*d[i] for i in dset_usescap) \
-                + factor2 * (Delta - remcap)
+                                for key, addcost_value in G_added_costs.items()) \
+                - grb.quicksum(bigM * model._dslack[i] for i in dslackset_uses_cap) \
+                - grb.quicksum(bigM * dsign[i]*d[i] for i in dset_uses_cap) \
+                + bigM * (Delta - remcap)
             )
             self._cuts_full_applied_ctr += 1
    
@@ -477,7 +480,7 @@ class TRS:
             wmin = round(self._wmin)
             wmax = round(self._wmax)
 
-            Delta= round(model._Delta)
+            Delta = round(self._scaled_Delta)
             myzetadic=model._myzetadic
                         
             drel = np.array(model.cbGetNodeRel(d))
