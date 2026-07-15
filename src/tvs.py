@@ -1,3 +1,7 @@
+"""@brief TODO: module documentation.
+
+"""
+
 from functools import cached_property
 import numpy as np
 from scipy.sparse import csr_matrix
@@ -23,15 +27,33 @@ from mpi4py import MPI
 # of Scale Space and Variational Methods in Computer Vision (SSVM) 2009, Norway.
 
 class TVs:
+    """@brief TODO: describe class.
+    """
+    
     def __init__(self, 
                  tve,
                  epsilon,
                  bnd):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param tve TODO.
+        @param epsilon TODO.
+        @param bnd TODO.
+        @return TODO.
+        """
+        
         self._tve = tve
         self._epsilon = epsilon
         self._bnd = bnd
 
     def _create_centered_fd_stencil(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         dof_ctrs = self._tve._DG0.tabulate_dof_coordinates()[:,:2]
         nsqr = dof_ctrs.shape[0]
 
@@ -165,17 +187,49 @@ class TVs:
 
     @cached_property
     def centered_fd_stencil(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         return self._create_centered_fd_stencil()
 
     def _huber(self, vec, epsilon):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param vec TODO.
+        @param epsilon TODO.
+        @return TODO.
+        """
+        
         rv, _ = self._hdh(vec, epsilon, True, False)
         return rv
 
     def _dhuber(self, vec, epsilon):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param vec TODO.
+        @param epsilon TODO.
+        @return TODO.
+        """
+        
         _, rv = self._hdh(vec, epsilon, False, True)
         return rv
     
     def _hdh(self, vec, epsilon, compute_nom=True, compute_der=True):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param vec TODO.
+        @param epsilon TODO.
+        @param compute_nom TODO.
+        @param compute_der TODO.
+        @return TODO.
+        """
+        
         mask_1norm = np.abs(vec) > epsilon
         mask_smooth = np.logical_not(mask_1norm)
 
@@ -194,14 +248,37 @@ class TVs:
         return h_vec, dh_diag
 
     def rsmooth(self, w_vec):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param w_vec TODO.
+        @return TODO.
+        """
+        
         r, _ = self.rdrsmooth(w_vec, True, False)
         return r
 
     def drsmooth(self, w_vec):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param w_vec TODO.
+        @return TODO.
+        """
+        
         _, dr = self.rdrsmooth(w_vec, False, True)
         return dr
     
     def rdrsmooth(self, w_vec, compute_nom=True, compute_der=True):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param w_vec TODO.
+        @param compute_nom TODO.
+        @param compute_der TODO.
+        @return TODO.
+        """
+        
         stencil_csr, h, nsqr = self.centered_fd_stencil
         assert nsqr == w_vec.size and nsqr == w_vec.shape[0]
         norm_of_grad_per_sqr = np.sqrt(np.reshape(

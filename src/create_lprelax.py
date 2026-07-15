@@ -1,3 +1,7 @@
+"""@brief TODO: module documentation.
+
+"""
+
 import src.lprelax as lprelax
 
 
@@ -10,6 +14,19 @@ def create_lprelax(
         opt,
         cuts,
         dof_indices=None):
+    """@brief TODO: describe function.
+
+    @param c_vec TODO.
+    @param w_vec TODO.
+    @param Delta TODO.
+    @param dir_prefix TODO.
+    @param log_level TODO.
+    @param opt TODO.
+    @param cuts TODO.
+    @param dof_indices TODO.
+    @return TODO.
+    """
+    
     return lprelax.LPRelax(
         c_vec,
         opt.w_cell_volumes,

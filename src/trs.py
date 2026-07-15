@@ -1,3 +1,7 @@
+"""@brief TODO: module documentation.
+
+"""
+
 import logging
 import numpy as np
 import gurobipy as grb
@@ -8,6 +12,9 @@ import math
 
 # Solver for trust-region subproblem.
 class TRS:
+    """@brief TODO: describe class.
+    """
+    
     def __init__(
             self,
             c_vec,
@@ -27,6 +34,27 @@ class TRS:
             log_level=logging.INFO,                        
             ):
         # Input data for optimization problem.
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param c_vec TODO.
+        @param vol_vec TODO.
+        @param w_vec TODO.
+        @param Delta TODO.
+        @param wmin TODO.
+        @param wmax TODO.
+        @param tve TODO.
+        @param tvh TODO.
+        @param tvh_lazy TODO.
+        @param bnd TODO.
+        @param cuts TODO.
+        @param early_termination TODO.
+        @param dof_indices TODO.
+        @param dir_prefix TODO.
+        @param log_level TODO.
+        @return TODO.
+        """
+        
         self._c_vec = c_vec
         self._vol_vec = vol_vec
         self._vol_scal = vol_vec.min()**-1
@@ -68,6 +96,14 @@ class TRS:
         self.setup_ilp()
 
     def _setup_logging(self, log_dir_prefix, log_level):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param log_dir_prefix TODO.
+        @param log_level TODO.
+        @return TODO.
+        """
+        
         path = Path.cwd() / log_dir_prefix
         path.mkdir(parents=True, exist_ok=True)
         self._logger = logging.getLogger("trs")
@@ -86,6 +122,12 @@ class TRS:
         self._logger.propagate = False
 
     def setup_ilp(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         self._ilp = grb.Model("ilp")
         # create d
         #     variables, 
@@ -197,43 +239,33 @@ class TRS:
                 ny * np.rint((bnd_rect_ctrs[:, 0] - xmin) / hx) \
                 + np.rint((bnd_rect_ctrs[:, 1] - ymin) / hy)
 
-            mylist= [[round(10000000*self._tve._dof2ctr[self._dof_indices[i]][0]), round(10000000*self._tve._dof2ctr[self._dof_indices[i]][1]), i] for i in range(len(self._dof_indices))]  #not ideal change?
-            myw = [self._w_vec[self._dof_indices[i]] for i in range(self._dof_indices.size)]
-            mylist.sort(key=lambda i: (i[0], i[1]))
+            bnd_rect_2didx2dofidx = np.argsort(bnd_rect_dofidx22didx)
 
-            sqrtoog={}
-            for i in range(len(mylist)):
-                sqrtoog[i] = mylist[i][2]             
-            
             myzetadic={}
             zetafactor={}
             index = self._tve._ido_csr[:, self._dof_indices].nonzero()
             coord = 0
             csrmatrix = self._tve._ido_csr[:, self._dof_indices]
             for i in range(csrmatrix.shape[0]):
-                counter=0
-                while (coord< len(index[0]) and index[0][coord] <= i):
+                counter = 0
+                while coord < len(index[0]) and index[0][coord] <= i:
                     coord +=1
                     counter +=1
                 if counter == 2:
-                    entry1= index[1][coord-2]
+                    entry1 = index[1][coord-2]
                     entry2 = index[1][coord-1] 
                     val1 = bnd_rect_dofidx22didx[entry1]
                     val2 = bnd_rect_dofidx22didx[entry2]
-                    #assert bnd_rect_dofidx22didx[entry1] == val1
-                    #assert bnd_rect_dofidx22didx[entry2] == val2
 
-                    if val1< val2:
-                        myzetadic[(val1,val2)] = self._tv_int_slack[i]
-                        zetafactor[(val1,val2)] = abs(csrmatrix.data[coord-2])
-                    else:
-                        myzetadic[(val2,val1)] = self._tv_int_slack[i]
-                        zetafactor[(val2,val1)] = abs(csrmatrix.data[coord-2])
+                    key = (np.min(val1,val2), np.max(val1,val2))
+                    myzetadic[key] = self._tv_int_slack[i]
+                    zetafactor[key] = abs(csrmatrix.data[coord-2])
             
-            self._cuts_d = [self._d[sqrtoog[i]].item()  for i in range(nx*ny)]
-            self._cuts_dslack = [self._d_slack[sqrtoog[i]].item()  for i in range(nx*ny)]
-            self._cuts_w_float = np.array([myw[sqrtoog[i]] for i in range(len(myw))]) #self._ilp._w)
-            self._ilp._myzetadic = myzetadic
+            self._cuts_d = [self._d[i].item() for i in bnd_rect_2didx2dofidx]
+            self._cuts_dslack = [self._d_slack[i].item() for i in bnd_rect_2didx2dofidx]
+            self._cuts_w_float = self._w_vec[bnd_rect_mask][bnd_rect_2didx2dofidx]
+
+            self._cuts_zeta_var_dict = myzetadic
             self._ilp._zetafactor = zetafactor
             self._cuts_ny = ny
             self._cuts_nx = nx
@@ -243,6 +275,13 @@ class TRS:
             self._cuts_box_call_ctr = 0
 
     def update_radius(self, Delta):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param Delta TODO.
+        @return TODO.
+        """
+        
         self._Delta = Delta
         self._scaled_Delta = self._Delta * self._vol_scal
         self._ilp.addConstr(
@@ -251,6 +290,14 @@ class TRS:
         )
     
     def incb_early_termination_handler(self, model, where):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param model TODO.
+        @param where TODO.
+        @return TODO.
+        """
+        
         if where == grb.GRB.Callback.MIP \
             and time.time() - self.start_time >= self.ET_MIN_TIME:
             objbst = model.cbGet(grb.GRB.Callback.MIP_OBJBST)
@@ -275,6 +322,14 @@ class TRS:
                     model.terminate()
 
     def incb_rounded_solution(self, model, where):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param model TODO.
+        @param where TODO.
+        @return TODO.
+        """
+        
         if self._compute_rounded_initialization \
             and where == grb.GRB.Callback.MIPNODE \
             and model.cbGet(grb.GRB.Callback.MIPNODE_STATUS) == grb.GRB.OPTIMAL:
@@ -327,6 +382,14 @@ class TRS:
             self._compute_rounded_initialization = False
 
     def tve_cb(self, model, where):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param model TODO.
+        @param where TODO.
+        @return TODO.
+        """
+        
         if self._cuts:
             self.incb_fullyconnected_cuttingplanes(model, where)
             self.incb_boxcuttingplanes(model, where)
@@ -334,11 +397,27 @@ class TRS:
             self.incb_early_termination_handler(model, where)
 
     def tvh_outer_cb(self, model, where):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param model TODO.
+        @param where TODO.
+        @return TODO.
+        """
+        
         if self._cuts:
             self.incb_fullyconnected_cuttingplanes(model, where)
             self.incb_boxcuttingplanes(model, where)
 
     def tvh_lazy_cb(self, model, where):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param model TODO.
+        @param where TODO.
+        @return TODO.
+        """
+        
         if self._cuts:
             self.incb_fullyconnected_cuttingplanes(model, where)
             self.incb_boxcuttingplanes(model, where)
@@ -347,6 +426,14 @@ class TRS:
             self.incb_early_termination_handler(model, where)
 
     def incb_fullyconnected_cuttingplanes(self, model, where):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param model TODO.
+        @param where TODO.
+        @return TODO.
+        """
+        
         if where == grb.GRB.Callback.MIPNODE \
                 and model.cbGet(grb.GRB.Callback.MIPNODE_STATUS) == grb.GRB.OPTIMAL:
             self._cuts_full_call_ctr+=1
@@ -363,7 +450,6 @@ class TRS:
             wmin = round(self._wmin)
             wmax = round(self._wmax)
             Delta = round(self._scaled_Delta)
-            myzetadic=model._myzetadic
             
             #get LP relaxation sol
             drel = np.array(model.cbGetNodeRel(self._cuts_d))
@@ -470,7 +556,7 @@ class TRS:
                 grb.quicksum(rho * self._cuts_dslack[i] for i in dslackset_G) \
                 + grb.quicksum(rho * dsign[i]*self._cuts_d[i] for i in dset_G) \
                 - rho * capoffset \
-                <= grb.quicksum(0.5* addcost_value *(1.0/zetafactor[key])* myzetadic[key] 
+                <= grb.quicksum(0.5* addcost_value *(1.0/zetafactor[key])* self._cuts_zeta_var_dict[key] 
                                 for key, addcost_value in G_added_costs.items()) \
                 - grb.quicksum(bigM * self._cuts_dslack[i] for i in dslackset_uses_cap) \
                 - grb.quicksum(bigM * dsign[i]*self._cuts_d[i] for i in dset_uses_cap) \
@@ -480,6 +566,14 @@ class TRS:
    
         
     def incb_boxcuttingplanes(self, model, where):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param model TODO.
+        @param where TODO.
+        @return TODO.
+        """
+        
         if where == grb.GRB.Callback.MIPNODE \
                 and model.cbGet(grb.GRB.Callback.MIPNODE_STATUS) == grb.GRB.OPTIMAL:
             self._cuts_box_call_ctr+=1
@@ -495,7 +589,6 @@ class TRS:
             wmax = round(self._wmax)
 
             Delta = round(self._scaled_Delta)
-            myzetadic=model._myzetadic
                         
             drel = np.array(model.cbGetNodeRel(self._cuts_d))
 
@@ -608,7 +701,7 @@ class TRS:
                     for i in gridnodes \
                     if self._cuts_w_float[i] == takenval and i in dset) \
                 - kappa_rho* capoffset \
-                <= grb.quicksum((1.0/zetafactor[key])* myzetadic[key] for key in mykeys) \
+                <= grb.quicksum((1.0/zetafactor[key])* self._cuts_zeta_var_dict[key] for key in mykeys) \
                 + bigM * (Delta-remcap) \
                 - bigM *  grb.quicksum( self._cuts_dslack[i] for i in usescap if i in dslackset) \
                 - bigM *  grb.quicksum( dsign[i]* self._cuts_d[i] for i in usescap if i in dset)
@@ -617,6 +710,14 @@ class TRS:
                 
 
     def incb_tvh_lazyconstraints(self, model, where):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param model TODO.
+        @param where TODO.
+        @return TODO.
+        """
+        
         if where == grb.GRB.Callback.MIPSOL:
             d_vec = model.cbGetSolution(self._d)
             V_int_sca = model.cbGetSolution(self._V_int)
@@ -668,6 +769,12 @@ class TRS:
             self._tvh_ctr += 1
 
     def set_zero(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         self._logger.info("Providing d = 0.")
         self._d.Start = np.zeros((self._dof_indices.size)).tolist()
         self._d_slack.Start = np.zeros((self._dof_indices.size)).tolist()
@@ -687,6 +794,15 @@ class TRS:
             self._V_bnd.Start = np.sum(tv_bnd_slack)
 
     def solve(self, n, k, reg_offset):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param n TODO.
+        @param k TODO.
+        @param reg_offset TODO.
+        @return TODO.
+        """
+        
         path = Path.cwd() / self._dir_prefix / "grb_trs"
         path.mkdir(parents=True, exist_ok=True)
 
@@ -781,6 +897,13 @@ class TRS:
         return obj, d
    
     def compute_patch_selection_score(self, select_crit):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param select_crit TODO.
+        @return TODO.
+        """
+        
         if select_crit == "dof":
             return len(self._dof_indices)
         elif select_crit == "uniform":

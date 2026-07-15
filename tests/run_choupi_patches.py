@@ -1,3 +1,7 @@
+"""@brief TODO: module documentation.
+
+"""
+
 import itertools
 import numpy as np
 from functools import partial
@@ -18,6 +22,19 @@ def run_choupi_patches(cuts_=False,
     early_termination_=False,
     heuristic_ini_=False, #add
     save_ctrls_=False):
+    """@brief TODO: describe function.
+
+    @param cuts_ TODO.
+    @param npx TODO.
+    @param npy TODO.
+    @param overlapx TODO.
+    @param overlapy TODO.
+    @param early_termination_ TODO.
+    @param heuristic_ini_ TODO.
+    @param save_ctrls_ TODO.
+    @return TODO.
+    """
+    
     for use_tvh in [False, True]:
         np.random.seed(25092025)
         dir_prefix = "choupi_%d_%d_patches_%d_%d" \
@@ -79,6 +96,20 @@ def create_dof_subsets_lp_relax(
     dir_prefix,
     log_level,
     ):
+    """@brief TODO: describe function.
+
+    @param c_vec TODO.
+    @param w_vec TODO.
+    @param Delta TODO.
+    @param n TODO.
+    @param opt_ TODO.
+    @param cuts_ TODO.
+    @param dof_subsets_fine TODO.
+    @param dir_prefix TODO.
+    @param log_level TODO.
+    @return TODO.
+    """
+    
     lprelax_ = lprelax.choupi_create_lprelax(
         c_vec, w_vec, Delta, dir_prefix, log_level, opt_, cuts_
     )
@@ -97,6 +128,17 @@ def create_dof_subsets_lp_relax(
 def run_choupi_patches_lprelax(
         cuts_=False, npx=4, npy=4, overlapx=0.125, overlapy=0.125, use_heuristic_ini=False, #implement heuristic init
     ):
+    """@brief TODO: describe function.
+
+    @param cuts_ TODO.
+    @param npx TODO.
+    @param npy TODO.
+    @param overlapx TODO.
+    @param overlapy TODO.
+    @param use_heuristic_ini TODO.
+    @return TODO.
+    """
+    
     for use_tvh in [False, True]:
         np.random.seed(25092025)
         dir_prefix = "choupi_%d_%d_patches_%d_%d_lprelax" \

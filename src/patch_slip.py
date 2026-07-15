@@ -1,53 +1,162 @@
+"""@brief TODO: module documentation.
+
+"""
+
 import logging
 import numpy as np
 from pathlib import Path
 
 
 class AdmissibleSet:
+    """@brief TODO: describe class.
+    """
+    
     def __init__(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         self._data = dict()
 
     def insert(self, k, pid, ared, pred, d):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param k TODO.
+        @param pid TODO.
+        @param ared TODO.
+        @param pred TODO.
+        @param d TODO.
+        @return TODO.
+        """
+        
         assert (k, pid) not in self._data
         self._data[(k, pid)] = (ared, pred, d)
 
     def remove(self, k, pid):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param k TODO.
+        @param pid TODO.
+        @return TODO.
+        """
+        
         self._data.pop((k, pid))
 
     def ared(self, k, pid):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param k TODO.
+        @param pid TODO.
+        @return TODO.
+        """
+        
         return self._data[(k, pid)][0]
 
     def pred(self, k, pid):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param k TODO.
+        @param pid TODO.
+        @return TODO.
+        """
+        
         return self._data[(k, pid)][1]
         
     def d(self, k, pid):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param k TODO.
+        @param pid TODO.
+        @return TODO.
+        """
+        
         return self._data[(k, pid)][2]
 
     def argmax_ared(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         return max(self._data, key=lambda k: self._data.get(k)[0])
     
     def empty(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         return len(self._data) == 0
 
 
 class WorkingSet:
+    """@brief TODO: describe class.
+    """
+    
     def __init__(self, npatches):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param npatches TODO.
+        @return TODO.
+        """
+        
         self._data = {(0, pid) for pid in range(npatches)}
 
     def insert(self, k, pid):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param k TODO.
+        @param pid TODO.
+        @return TODO.
+        """
+        
         self._data.add((k, pid))
 
     def remove(self, k, pid):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param k TODO.
+        @param pid TODO.
+        @return TODO.
+        """
+        
         self._data.remove((k, pid))
 
     def empty(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         return len(self._data) == 0
 
     def get_undiscarded_patches(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         return set([pid for (k, pid) in self._data])
     
 
 class PatchSLIP:
+    """@brief TODO: describe class.
+    """
+    
     def __init__(
             self, 
             create_trs,
@@ -72,6 +181,33 @@ class PatchSLIP:
             dir_prefix=".",
             log_level=logging.INFO
         ):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param create_trs TODO.
+        @param n_default_patches TODO.
+        @param default_dof_subsets TODO.
+        @param f TODO.
+        @param df TODO.
+        @param fdf TODO.
+        @param reg TODO.
+        @param save_w TODO.
+        @param norm TODO.
+        @param alpha TODO.
+        @param Delta_min TODO.
+        @param Delta_max TODO.
+        @param max_l1_differences TODO.
+        @param create_dof_subsets TODO.
+        @param sigma TODO.
+        @param sigma_upper TODO.
+        @param Delta0_scal TODO.
+        @param Delta_reset_scal TODO.
+        @param max_iter TODO.
+        @param dir_prefix TODO.
+        @param log_level TODO.
+        @return TODO.
+        """
+        
         self._create_subsolver = create_trs
         self._n_default_patches = n_default_patches
         self._default_dof_subsets = default_dof_subsets
@@ -96,6 +232,14 @@ class PatchSLIP:
         self._setup_logging(dir_prefix, log_level)
 
     def _setup_logging(self, log_dir_prefix, log_level):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param log_dir_prefix TODO.
+        @param log_level TODO.
+        @return TODO.
+        """
+        
         path = Path.cwd() / log_dir_prefix
         path.mkdir(parents=True, exist_ok=True)
         self._logger = logging.getLogger("patch_slip")
@@ -114,6 +258,13 @@ class PatchSLIP:
         self._logger.propagate = False
 
     def log_headlines(self, n):
+            """@brief TODO: describe function.
+
+            @param self TODO.
+            @param n TODO.
+            @return TODO.
+            """
+            
             self._logger.info("")
             if n % 10 == 0:
                 self._logger.info("    n            obj         ared         pred       Delta" 
@@ -122,6 +273,22 @@ class PatchSLIP:
 
     def log_iteration(self, n, objn, ared, pred, Delta, pid, code, 
                       fn, aregn, nrmdn):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param n TODO.
+        @param objn TODO.
+        @param ared TODO.
+        @param pred TODO.
+        @param Delta TODO.
+        @param pid TODO.
+        @param code TODO.
+        @param fn TODO.
+        @param aregn TODO.
+        @param nrmdn TODO.
+        @return TODO.
+        """
+        
         with np.errstate(divide='ignore', invalid='ignore'):        
             if not np.isnan(fn):
                 extra = "     %+.2e" % fn
@@ -135,6 +302,16 @@ class PatchSLIP:
             )
 
     def create_subsolvers(self, c_vec, w_vec, Delta, n):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param c_vec TODO.
+        @param w_vec TODO.
+        @param Delta TODO.
+        @param n TODO.
+        @return TODO.
+        """
+        
         if self._create_dof_subsets is not None:
             dof_indices = self._create_dof_subsets(
                 c_vec=c_vec,
@@ -163,6 +340,13 @@ class PatchSLIP:
         return subsolvers
 
     def optimize(self, w0_vec):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param w0_vec TODO.
+        @return TODO.
+        """
+        
         self._save_w(w0_vec, "w_%04d" % 0)
         wn_vec = w0_vec.copy()
 
@@ -300,6 +484,14 @@ class PatchSLIP:
     
     def combine_update(self, d_vec, dtrial_vec):
         # TODO: one superfluous copy involved -> can be optimized
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param d_vec TODO.
+        @param dtrial_vec TODO.
+        @return TODO.
+        """
+        
         d_zero = d_vec == 0.       
         dboth_pos = (d_vec > 0.) & (dtrial_vec > 0.)
         dboth_neg = (d_vec < 0.) & (dtrial_vec < 0.)

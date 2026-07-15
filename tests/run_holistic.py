@@ -1,3 +1,7 @@
+"""@brief TODO: module documentation.
+
+"""
+
 import importlib
 import numpy as np
 import sys
@@ -11,6 +15,12 @@ import src.create_trs as create_trs
 
 
 def get_optlib(name):
+    """@brief TODO: describe function.
+
+    @param name TODO.
+    @return TODO.
+    """
+    
     return importlib.import_module("src.%s.opt" % name)
 
 
@@ -25,6 +35,20 @@ def run_holistic(
         save_ctrls=False,
         max_iter=20,
     ):
+    """@brief TODO: describe function.
+
+    @param name TODO.
+    @param use_tvh TODO.
+    @param tvh_lazy TODO.
+    @param cuts TODO.
+    @param early_termination TODO.
+    @param heuristic_ini TODO.
+    @param heuristic_ini_reg TODO.
+    @param save_ctrls TODO.
+    @param max_iter TODO.
+    @return TODO.
+    """
+    
     np.random.seed(25092025)
     dir_prefix = "%s_%d_%d_%d_%d_%d" % (
         name,

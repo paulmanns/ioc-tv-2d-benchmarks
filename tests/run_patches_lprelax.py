@@ -1,3 +1,7 @@
+"""@brief TODO: module documentation.
+
+"""
+
 import importlib
 import itertools
 import numpy as np
@@ -14,6 +18,12 @@ import src.create_lprelax as create_lprelax
 
 
 def get_optlib(name):
+    """@brief TODO: describe function.
+
+    @param name TODO.
+    @return TODO.
+    """
+    
     return importlib.import_module("src.%s.opt" % name)
 
 
@@ -28,6 +38,20 @@ def create_dof_subsets_lp_relax(
     dir_prefix,
     log_level,
     ):
+    """@brief TODO: describe function.
+
+    @param c_vec TODO.
+    @param w_vec TODO.
+    @param Delta TODO.
+    @param n TODO.
+    @param opt TODO.
+    @param cuts TODO.
+    @param dof_subsets_fine TODO.
+    @param dir_prefix TODO.
+    @param log_level TODO.
+    @return TODO.
+    """
+    
     lprelax_ = create_lprelax.create_lprelax(
         c_vec, w_vec, Delta, dir_prefix, log_level, opt, cuts
     )
@@ -58,6 +82,24 @@ def run_patches_lprelax(
         save_ctrls=False,
         max_iter=20,
     ):
+    """@brief TODO: describe function.
+
+    @param name TODO.
+    @param npx TODO.
+    @param npy TODO.
+    @param overlapx TODO.
+    @param overlapy TODO.
+    @param use_tvh TODO.
+    @param tvh_lazy TODO.
+    @param cuts TODO.
+    @param early_termination TODO.
+    @param heuristic_ini TODO.
+    @param heuristic_ini_reg TODO.
+    @param save_ctrls TODO.
+    @param max_iter TODO.
+    @return TODO.
+    """
+    
     np.random.seed(25092025)
     dir_prefix = "%s__lprelax_%d_%d__%d_%d_%d_%d_%d" % (
         name,

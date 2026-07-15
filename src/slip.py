@@ -1,9 +1,16 @@
+"""@brief TODO: module documentation.
+
+"""
+
 import logging
 import numpy as np
 from pathlib import Path
 
 
 class SLIP:
+    """@brief TODO: describe class.
+    """
+    
     def __init__(
             self, 
             create_trs,
@@ -25,6 +32,29 @@ class SLIP:
             log_level=logging.INFO
         ):
 
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param create_trs TODO.
+        @param f TODO.
+        @param df TODO.
+        @param fdf TODO.
+        @param reg TODO.
+        @param save_w TODO.
+        @param norm TODO.
+        @param alpha TODO.
+        @param Delta_min TODO.
+        @param Delta_max TODO.
+        @param sigma TODO.
+        @param sigma_upper TODO.
+        @param Delta0_scal TODO.
+        @param Delta_reset_scal TODO.
+        @param max_iter TODO.
+        @param dir_prefix TODO.
+        @param log_level TODO.
+        @return TODO.
+        """
+        
         self._create_subsolver = create_trs
         self._f = f
         self._df = df
@@ -45,6 +75,14 @@ class SLIP:
         self._setup_logging(dir_prefix, log_level)
 
     def _setup_logging(self, log_dir_prefix, log_level):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param log_dir_prefix TODO.
+        @param log_level TODO.
+        @return TODO.
+        """
+        
         path = Path.cwd() / log_dir_prefix
         path.mkdir(parents=True, exist_ok=True)
         self._logger = logging.getLogger("slip")
@@ -64,6 +102,21 @@ class SLIP:
 
     def log_iteration(self, n, objn, ared, pred, Delta, accept=False,
                       fn=np.nan, aregn=np.nan, nrmdn=np.nan):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param n TODO.
+        @param objn TODO.
+        @param ared TODO.
+        @param pred TODO.
+        @param Delta TODO.
+        @param accept TODO.
+        @param fn TODO.
+        @param aregn TODO.
+        @param nrmdn TODO.
+        @return TODO.
+        """
+        
         if n % 10 == 0:
             self._logger.info("")
             extra = ""
@@ -88,6 +141,13 @@ class SLIP:
             )
 
     def optimize(self, w0_vec):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param w0_vec TODO.
+        @return TODO.
+        """
+        
         self._save_w(w0_vec, "w_%04d" % 0)
         wn_vec = w0_vec.copy()
         Delta0 = self._Delta0_scal * self._Delta_max
