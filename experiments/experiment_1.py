@@ -1,3 +1,7 @@
+"""@brief TODO: module documentation.
+
+"""
+
 import sys, argparse 
 import pandas as pd
 import numpy as np
@@ -10,6 +14,12 @@ import tests.run_ad as ra
 import tests.run_ad_patches as rap
 
 def main(args):
+    """@brief TODO: describe function.
+
+    @param args TODO.
+    @return TODO.
+    """
+    
     print("Running Experiment 1\n") #print here or add to logger?
     print("Problem size: 128,32 x 128,32        Algorithm: ", args['algorithm'],"           Example: ", args['example']) 
     print(f"Options: Cutting planes {args['cuttingplanes']} | Lazy Constraint {args['lazyconstraint']} | Branching {args['branching']} | Domain Decomp {args['domaindecomp']} | Heuristic Update {args['heuristic']} | Termination {args['early_term']} \n")

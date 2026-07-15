@@ -1,3 +1,7 @@
+"""@brief TODO: module documentation.
+
+"""
+
 from functools import cached_property
 import logging
 import numpy as np
@@ -9,6 +13,9 @@ import src.utility as utility
 
 
 class RectanglePatchHandler:   
+    """@brief TODO: describe class.
+    """
+    
     def __init__(self,
                  V,
                  npx,
@@ -17,6 +24,19 @@ class RectanglePatchHandler:
                  overlapy, 
                  dir_prefix, 
                  log_level=logging.INFO):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param V TODO.
+        @param npx TODO.
+        @param npy TODO.
+        @param overlapx TODO.
+        @param overlapy TODO.
+        @param dir_prefix TODO.
+        @param log_level TODO.
+        @return TODO.
+        """
+        
         self._V = V
         self._npx = npx
         self._npy = npy
@@ -33,6 +53,14 @@ class RectanglePatchHandler:
         self._setup_logging(dir_prefix, log_level)        
 
     def _setup_logging(self, log_dir_prefix, log_level):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param log_dir_prefix TODO.
+        @param log_level TODO.
+        @return TODO.
+        """
+        
         path = Path.cwd() / log_dir_prefix
         path.mkdir(parents=True, exist_ok=True)
         self._logger = logging.getLogger("rectangle_patch_creator")
@@ -54,6 +82,12 @@ class RectanglePatchHandler:
         # Baraldi & Manns 2025, Domain decomposition for integer optimal control
         # with total variation regularization.
 
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         assert self._npx == 1 or (0 < self._overlapx and self._overlapx < 1)
         assert self._npy == 1 or (0 < self._overlapy and self._overlapy < 1)
 
@@ -80,14 +114,34 @@ class RectanglePatchHandler:
     
     @cached_property
     def dof_subset_mat(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         return self._create_dof_subset_mat()
     
     @cached_property
     def npatches(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         return self._npx * self._npy
 
     def w_max_l1_differences(self, wlim, w_cell_volumes):
         # This method only works for DG0 ansatz functions.
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param wlim TODO.
+        @param w_cell_volumes TODO.
+        @return TODO.
+        """
+        
         w_max_l1_differences_ = np.zeros((self._npx, self._npy))
         for ix in range(self._npx):
             for iy in range(self._npy):
@@ -98,6 +152,9 @@ class RectanglePatchHandler:
     
 
 class LPRelaxPatchHandler:   
+    """@brief TODO: describe class.
+    """
+    
     def __init__(self,
                  dof_subsets_fine,
                  wmin,
@@ -105,6 +162,18 @@ class LPRelaxPatchHandler:
                  d_lp_relax,
                  dir_prefix, 
                  log_level=logging.INFO):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param dof_subsets_fine TODO.
+        @param wmin TODO.
+        @param wmax TODO.
+        @param d_lp_relax TODO.
+        @param dir_prefix TODO.
+        @param log_level TODO.
+        @return TODO.
+        """
+        
         self._dof_subsets_fine = dof_subsets_fine
         self._wmin = wmin
         self._wmax = wmax
@@ -114,6 +183,14 @@ class LPRelaxPatchHandler:
         self._setup_logging(dir_prefix, log_level)     
 
     def _setup_logging(self, log_dir_prefix, log_level):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param log_dir_prefix TODO.
+        @param log_level TODO.
+        @return TODO.
+        """
+        
         path = Path.cwd() / log_dir_prefix
         path.mkdir(parents=True, exist_ok=True)
         self._logger = logging.getLogger("lprelaxation_patch_creator")
@@ -131,6 +208,12 @@ class LPRelaxPatchHandler:
         self._logger.propagate = False
 
     def _create_dof_subsets(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         wrange = np.arange(self._wmin, self._wmax + 1)
         fractional_component_mask = \
             ~np.isclose(self._d_lp_relax[:, None], wrange[None, :]).any(axis=1)
@@ -158,5 +241,11 @@ class LPRelaxPatchHandler:
     
     @cached_property
     def dof_subsets(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         return self._create_dof_subsets()
  

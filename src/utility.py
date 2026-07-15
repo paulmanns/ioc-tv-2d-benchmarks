@@ -1,3 +1,7 @@
+"""@brief TODO: module documentation.
+
+"""
+
 import logging
 import numpy as np
 import scipy as sp
@@ -13,10 +17,29 @@ from petsc4py import PETSc
 
 
 def make_w_integer_in_limits(w, wlim):
+    """@brief Computes max(min(round(w), max(wlim)), min(wlim)).
+
+    @param w input control (assumed to be integer).
+    @param wlim control limits (assumed to be integer).
+    @return max(min(round(w), max(wlim)), min(wlim))
+    """
+    
     return np.minimum(np.maximum(np.rint(w), np.min(wlim)), np.max(wlim))
 
 
 def save_wu(w_vec, fn, opt_, dir_prefix_, save_ctrls_):
+    """@brief Saves images of the the control vector and the corresponding
+    state vector to disk and. Saves the control vector as npy-file to disk if
+    the flag save_ctrls_ is True.
+
+    @param w_vec input control (np.array of floats).
+    @param fn filename.
+    @param opt_ optimization object.
+    @param dir_prefix_ directory prefix.
+    @param save_ctrls_ flag to save controls as npy-file to disk.
+    @return nothing
+    """
+    
     if save_ctrls_:
         path = Path.cwd() / dir_prefix_
         path.mkdir(parents=True, exist_ok=True)    
@@ -26,12 +49,25 @@ def save_wu(w_vec, fn, opt_, dir_prefix_, save_ctrls_):
 
 
 def indices_to_mask(indices, shape):
+    """@brief TODO: describe function.
+
+    @param indices TODO.
+    @param shape TODO.
+    @return TODO.
+    """
+    
     mask = np.zeros(shape, dtype=bool)
     mask[indices] = True
     return mask
 
 
 def assemble_vec(a):
+    """@brief TODO: describe function.
+
+    @param a TODO.
+    @return TODO.
+    """
+    
     V = fem.petsc.create_vector(a)
     fem.petsc.assemble_vector(V, a)
     V.assemble()
@@ -39,6 +75,13 @@ def assemble_vec(a):
 
 
 def assemble_csr(a, bcs=[]):
+    """@brief TODO: describe function.
+
+    @param a TODO.
+    @param bcs TODO.
+    @return TODO.
+    """
+    
     A = fem.petsc.create_matrix(a)
     fem.petsc.assemble_matrix(A, a, bcs=bcs)
     A.assemble()
@@ -46,6 +89,13 @@ def assemble_csr(a, bcs=[]):
 
 
 def project(uu, V):
+    """@brief TODO: describe function.
+
+    @param uu TODO.
+    @param V TODO.
+    @return TODO.
+    """
+    
     u = ufl.TrialFunction(V)
     v = ufl.TestFunction(V)
     L = u*v*ufl.dx
@@ -59,6 +109,14 @@ def project(uu, V):
 
 
 def filter_rectangle_dofs(xlim, ylim, V):
+    """@brief TODO: describe function.
+
+    @param xlim TODO.
+    @param ylim TODO.
+    @param V TODO.
+    @return TODO.
+    """
+    
     coors = V.tabulate_dof_coordinates()[:,:2]
     mask = (xlim[0] <= coors[:,0]) & (coors[:,0] <= xlim[1]) \
          & (ylim[0] <= coors[:,1]) & (coors[:,1] <= ylim[1])
@@ -67,6 +125,14 @@ def filter_rectangle_dofs(xlim, ylim, V):
 
 # only works correctly if the meshes underlying the function spaces coincide
 def interpolate_vec2vec(vec, V_src, V_dst):
+    """@brief TODO: describe function.
+
+    @param vec TODO.
+    @param V_src TODO.
+    @param V_dst TODO.
+    @return TODO.
+    """
+    
     f_V1 = fem.Function(V_src)
     f_V1.x.array[:] = vec
     f_V2 = fem.Function(V_dst)
@@ -77,7 +143,17 @@ def interpolate_vec2vec(vec, V_src, V_dst):
 class RT0RectangleDofMap:
     # It is assumed that the passed RT0 function space is created on a
     # rectangular mesh (created with dolfinx.mesh.create_rectangle).
+    """@brief TODO: describe class.
+    """
+    
     def __init__(self, RT0):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param RT0 TODO.
+        @return TODO.
+        """
+        
         facet_dim = 1
         facets = mesh.locate_entities(
             RT0.mesh, facet_dim, lambda x: np.full((x.shape[1],), True)
@@ -99,7 +175,17 @@ class RT0RectangleDofMap:
 
 
 class DG0OnSqrImageDofMap:
+    """@brief TODO: describe class.
+    """
+    
     def __init__(self, DG0):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param DG0 TODO.
+        @return TODO.
+        """
+        
         ctrs = DG0.tabulate_dof_coordinates()[:,:2]
         n_pixel = ctrs.shape[0]
         midpoints_m10 = np.zeros((n_pixel, 2))
@@ -113,7 +199,21 @@ class DG0OnSqrImageDofMap:
 
 
 class DG0ImageDofMap:
+    """@brief TODO: describe class.
+    """
+    
     def __init__(self, DG0, xlim, ylim, nx, ny):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param DG0 TODO.
+        @param xlim TODO.
+        @param ylim TODO.
+        @param nx TODO.
+        @param ny TODO.
+        @return TODO.
+        """
+        
         pt_bottom_left = np.array([xlim[0], ylim[0]])
         pt_top_right = np.array([xlim[1], ylim[1]])
         mesh_ = mesh.create_rectangle(
@@ -138,7 +238,19 @@ class DG0ImageDofMap:
 # grid cell of the coarse mesh consists of the same number grid cells of the
 # fine mesh.
 class DG0DG0DofMap:
+    """@brief TODO: describe class.
+    """
+    
     def __init__(self, DG0_fine, DG0_coarse, filter_fine=None):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param DG0_fine TODO.
+        @param DG0_coarse TODO.
+        @param filter_fine TODO.
+        @return TODO.
+        """
+        
         ctrs_coarse = DG0_coarse.tabulate_dof_coordinates()[:,:2]
         ctrs_fine = DG0_fine.tabulate_dof_coordinates()[:,:2]
         n_dofs_coarse = ctrs_coarse.shape[0]
@@ -197,6 +309,14 @@ class DG0DG0DofMap:
 
        
 def fd_check(opt, g_vec, w_vec):
+    """@brief TODO: describe function.
+
+    @param opt TODO.
+    @param g_vec TODO.
+    @param w_vec TODO.
+    @return TODO.
+    """
+    
     loh = [1e-1,1e-2,1e-3,1e-4,1e-5,1e-6,1e-7,1e-8,1e-9,1e-10]
     log = np.zeros((g_vec.size, len(loh)))
     assert g_vec.shape == w_vec.shape
@@ -228,6 +348,13 @@ def fd_check(opt, g_vec, w_vec):
 
 
 def remove_handler_from_logger(logger, handler):
+      """@brief TODO: describe function.
+
+      @param logger TODO.
+      @param handler TODO.
+      @return TODO.
+      """
+      
       logger.removeHandler(handler)
       handler.close()
 
@@ -235,6 +362,12 @@ def remove_handler_from_logger(logger, handler):
 # output subdirectory name for the experiments. This should be improved
 # at some point in the future.
 def clear_loggers(dir_prefix):
+    """@brief TODO: describe function.
+
+    @param dir_prefix TODO.
+    @return TODO.
+    """
+    
     loggers = filter(
         lambda lg: isinstance(lg, logging.Logger),
         list(logging.Logger.manager.loggerDict.values()))

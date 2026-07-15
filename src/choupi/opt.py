@@ -1,3 +1,7 @@
+"""@brief TODO: module documentation.
+
+"""
+
 import cv2
 import imageio.v3 as iio
 import importlib_resources
@@ -14,6 +18,9 @@ import src.tvh as tvh
 import src.utility as utility
 
 class Opt:
+    """@brief TODO: describe class.
+    """
+    
     def __init__(self, 
                  nx_fine=64, 
                  nu=1e-3,
@@ -26,6 +33,23 @@ class Opt:
                  use_fd_check=False,
                  use_noise=True,
                  log_level=logging.INFO):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param nx_fine TODO.
+        @param nu TODO.
+        @param alpha TODO.
+        @param nx_fine_per_coarse TODO.
+        @param dir_prefix TODO.
+        @param wlim TODO.
+        @param use_tvh TODO.
+        @param use_bnd TODO.
+        @param use_fd_check TODO.
+        @param use_noise TODO.
+        @param log_level TODO.
+        @return TODO.
+        """
+        
         assert nx_fine >= nx_fine_per_coarse
         assert nx_fine % nx_fine_per_coarse == 0
 
@@ -66,6 +90,14 @@ class Opt:
         self._save_w_normalized_as_png_img(ud_as_w_vec, "ud")       
 
     def _setup_logging(self, log_dir_prefix, log_level):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param log_dir_prefix TODO.
+        @param log_level TODO.
+        @return TODO.
+        """
+        
         path = Path.cwd() / log_dir_prefix
         path.mkdir(parents=True, exist_ok=True)
         self._logger = logging.getLogger("opt")
@@ -83,6 +115,12 @@ class Opt:
         self._logger.propagate = False
 
     def _log_parameters(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         self._logger.info("nxtau = %d" % self._nxtau)
         self._logger.info("nxh   = %d" % self._nxh)
         self._logger.info("alpha = %.4e" % self._alpha)
@@ -96,11 +134,23 @@ class Opt:
         self._logger.info("noise = %s" % self._noise)
 
     def _setup_img_handling(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         assert self._wlim.size == 2
         np.testing.assert_array_equal(self._wlim.astype(np.int32), self._wlim)
         self._w_scal = (self._wlim.max() - self._wlim.min())**-1.
     
     def _load_w_choupi(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         n_choupi_img = 4096
         assert self._nxtau <= n_choupi_img
         fn_choupi = importlib_resources.files().joinpath(
@@ -112,6 +162,12 @@ class Opt:
         return self._w_img_dof_map.img2dg0 @ img_gray.reshape(self._nxtau**2,) 
 
     def _create_wd_noisy(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         wd_vec_noisy = self._wd_normalized.copy()
         if self._noise:
             std_dev = 0.05
@@ -123,6 +179,14 @@ class Opt:
         return wd_vec_noisy
 
     def _save_w_normalized_as_png_img(self, w_normalized_vec, fn):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param w_normalized_vec TODO.
+        @param fn TODO.
+        @return TODO.
+        """
+        
         path = Path.cwd() / self._dir_prefix
         path.mkdir(parents=True, exist_ok=True) 
         path = path / ("%s.png" % fn)
@@ -131,63 +195,152 @@ class Opt:
         cv2.imwrite(str(path), np.rint(img).astype(np.uint8))
 
     def _compute_w_cell_volumes(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         return np.ravel(np.sum(self._pde._MDGDG @ self._pde_w_dof_map.c2f @ eye(
             self._pde_w_dof_map.c2f.shape[1]
         ), axis=0))
 
     @cached_property
     def _wd_normalized(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         return self._load_w_choupi()
 
     @cached_property
     def _wd_normalized_noisy(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         return self._create_wd_noisy()
 
     @cached_property
     def _ud(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         return self._pde.solve(
             self._pde_w_dof_map.c2f @ self._wd_normalized_noisy
         )
         
     @cached_property
     def _w_img_dof_map(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         return utility.DG0OnSqrImageDofMap(self.w_space)      
 
     @cached_property
     def _pde_w_dof_map(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         return utility.DG0DG0DofMap(self._pde._DG0, self.w_space)
 
     def _eval_j(self, u):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param u TODO.
+        @return TODO.
+        """
+        
         udiff = u - self._ud
         return .5 * udiff.T @ self._pde._MCGCG @ udiff
 
     # BELOW: external interface, e.g. for trust-region algorithm.
     @cached_property
     def alpha_normalized(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         return self._alpha * self._w_scal
     
     @cached_property
     def w_max_l1_difference(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         return self._w_scal**-1 * (self._xlim.max() - self._xlim.min()) *\
             (self._xlim.max() - self._xlim.min())
     
     @cached_property
     def w_cell_volumes(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         return self._compute_w_cell_volumes()
     
     @property
     def w_space(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         return self._tve._DG0
 
     @cached_property
     def nw(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         return self._tve._DG0.dofmap.index_map.size_global \
             * self._tve._DG0.dofmap.index_map_bs
 
     def save_w(self, w_vec, fn):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param w_vec TODO.
+        @param fn TODO.
+        @return TODO.
+        """
+        
         self._save_w_normalized_as_png_img(self._w_scal * w_vec, fn)
 
     def save_u4w(self, w_vec, fn):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param w_vec TODO.
+        @param fn TODO.
+        @return TODO.
+        """
+        
         w_pde_normalized = self._w_scal * self._pde_w_dof_map.c2f @ w_vec
         u = self._pde.solve(w_pde_normalized)
         u_as_w_vec = self._pde_w_dof_map.f2c @ utility.interpolate_vec2vec(
@@ -196,20 +349,49 @@ class Opt:
         self._save_w_normalized_as_png_img(u_as_w_vec, fn)
 
     def f(self, w_vec):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param w_vec TODO.
+        @return TODO.
+        """
+        
         w_pde_normalized = self._w_scal * self._pde_w_dof_map.c2f @ w_vec
         u = self._pde.solve(w_pde_normalized)
         return self._eval_j(u)
 
     def fu(self, w_vec):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param w_vec TODO.
+        @return TODO.
+        """
+        
         w_pde_normalized = self._w_scal * self._pde_w_dof_map.c2f @ w_vec
         u = self._pde.solve(w_pde_normalized)
         return self._eval_j(u), u
 
     def df(self, w_vec):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param w_vec TODO.
+        @return TODO.
+        """
+        
         _, g_vec = self.fdf(w_vec, eval_f=False)
         return g_vec
 
     def fdf(self, w_vec, eval_f=True):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param w_vec TODO.
+        @param eval_f TODO.
+        @return TODO.
+        """
+        
         w_pde_normalized = self._w_scal * self._pde_w_dof_map.c2f @ w_vec
         u = self._pde.solve(w_pde_normalized)
         udiff = u - self._ud
@@ -226,6 +408,13 @@ class Opt:
             return np.nan, g_opt_vec
 
     def reg(self, w_vec):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param w_vec TODO.
+        @return TODO.
+        """
+        
         return np.max(np.array([
             self._tve.eval_tve(w_vec, True, self._bnd),
             self._tvh.eval_tvh(w_vec, self._bnd)[0]
@@ -233,6 +422,13 @@ class Opt:
         ]))
     
     def L1_norm(self, w_vec):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param w_vec TODO.
+        @return TODO.
+        """
+        
         return np.linalg.norm(
             np.multiply(self.w_cell_volumes, np.abs(w_vec)), 1
         )

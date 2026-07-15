@@ -1,3 +1,7 @@
+"""@brief TODO: module documentation.
+
+"""
+
 import numpy as np
 from functools import cached_property
 from scipy.sparse.linalg import factorized
@@ -13,7 +17,22 @@ from petsc4py import PETSc
 import src.utility as utility
 
 class PDE:
+    """@brief TODO: describe class.
+    """
+    
     def __init__(self, xlim, ylim, nx, ny, nu, f_fun):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param xlim TODO.
+        @param ylim TODO.
+        @param nx TODO.
+        @param ny TODO.
+        @param nu TODO.
+        @param f_fun TODO.
+        @return TODO.
+        """
+        
         self._xlim = xlim
         self._ylim = ylim
         self._nx = nx
@@ -26,6 +45,12 @@ class PDE:
         self._setup_f()
 
     def _create_mesh_and_spaces(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         pt_bottom_left = np.array([self._xlim[0], self._ylim[0]])
         pt_top_right = np.array([self._xlim[1], self._ylim[1]])
         self._mesh = mesh.create_rectangle(
@@ -42,6 +67,12 @@ class PDE:
         self._CG1 = fem.functionspace(self._mesh, ("Lagrange", 1))
 
     def _create_fem_model(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         u = ufl.TrialFunction(self._CG1)
         v = ufl.TestFunction(self._CG1)
         w = ufl.TrialFunction(self._DG0)
@@ -54,6 +85,12 @@ class PDE:
         self._MDGDG = utility.assemble_csr(fem.form(v_dg0*w*ufl.dx))
 
     def _setup_boundary_condition(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         self._bc0_facets = mesh.locate_entities_boundary(
             self._mesh, dim=(self._mesh.topology.dim - 1),
             marker=lambda x:
@@ -103,23 +140,54 @@ class PDE:
                            np.zeros_like(self._bc0_A_rhs_vec))
         
     def _setup_f(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         f = fem.Function(self._DG0)
         f.interpolate(lambda x: self._f_fun(x[0], x[1]))
         self._f_vec = f.x.array        
         
     @cached_property
     def _PbcMCGDG(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         return self._bc0_P @ self._MCGDG
 
     @cached_property
     def _Abc_fac(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         return factorized(self._bc0_A)
 
     @cached_property
     def _AbcT_fac(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         return factorized(self._bc0_A.T)
 
     def solve(self, w_dg0_vec):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param w_dg0_vec TODO.
+        @return TODO.
+        """
+        
         rhs_vec = self._PbcMCGDG @ (w_dg0_vec + self._f_vec) \
             + self._bc0_vec - self._bc0_A_rhs_vec
         u_vec = self._Abc_fac(rhs_vec)
@@ -128,5 +196,12 @@ class PDE:
         return u_vec
 
     def solve_adjoint(self, djdu_cg1_vec):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param djdu_cg1_vec TODO.
+        @return TODO.
+        """
+        
         return self._AbcT_fac(-self._MCGCG @ djdu_cg1_vec)
     

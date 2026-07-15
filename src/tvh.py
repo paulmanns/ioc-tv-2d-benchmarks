@@ -1,3 +1,7 @@
+"""@brief TODO: module documentation.
+
+"""
+
 import logging
 import numpy as np
 from functools import cached_property
@@ -48,7 +52,21 @@ from src.tve import TVe
 class TVh:
     # Creates rectangular axis-aligned control grid of rectangular axis-aligned 
     # discretization cells.
+    """@brief TODO: describe class.
+    """
+    
     def __init__(self, tve, nx, ny, dir_prefix=".", log_level=logging.INFO):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param tve TODO.
+        @param nx TODO.
+        @param ny TODO.
+        @param dir_prefix TODO.
+        @param log_level TODO.
+        @return TODO.
+        """
+        
         assert isinstance(tve, TVe)
         self._tve = tve
         self._nx = nx
@@ -61,6 +79,14 @@ class TVh:
         self._RT0 = fem.functionspace(self._mesh, ("RT", 1))
 
     def _setup_logging(self, log_dir_prefix, log_level):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param log_dir_prefix TODO.
+        @param log_level TODO.
+        @return TODO.
+        """
+        
         path = Path.cwd() / log_dir_prefix
         path.mkdir(parents=True, exist_ok=True)
         self._logger = logging.getLogger("tvh")
@@ -78,6 +104,12 @@ class TVh:
         self._logger.propagate = False
 
     def _setup_mesh(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         assert self._tve._nx >= self._nx and self._tve._nx % self._nx == 0
         assert self._tve._ny >= self._ny and self._tve._ny % self._ny == 0
         pt_bottom_left = np.array([self._tve._xlim[0], self._tve._ylim[0]])
@@ -96,6 +128,12 @@ class TVh:
         )        
 
     def _create_MDGRT(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         w_test = ufl.TestFunction(self._DG0)
         phi_trial = ufl.TrialFunction(self._RT0)
         return utility.assemble_csr(
@@ -103,6 +141,12 @@ class TVh:
         )
 
     def _create_qclp_model(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         self._logger.info("Assembling qlcp model ...")
         facet_dim = 1
         ndof_RT0 = self._MDGRT.shape[1]
@@ -160,14 +204,32 @@ class TVh:
 
     @cached_property
     def _MDGRT(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         return self._create_MDGRT()
 
     @cached_property
     def _qclp_model(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         return self._create_qclp_model()
 
     @cached_property
     def _tau2h_mat(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         return utility.DG0DG0DofMap(self._tve._DG0, self._DG0).f2c
 
     # w_vec is expected to be an array whose size matches the number of DG0 dofs
@@ -175,6 +237,14 @@ class TVh:
     # bnd = True indicates that TV of the boundary is computed and added to the
     #     TVh term assuming homogeneous Dirichlet boundary data.
     def eval_tvh(self, w_vec, bnd=False):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param w_vec TODO.
+        @param bnd TODO.
+        @return TODO.
+        """
+        
         tvh_int = 0. # TODO: CALL OPTIMIZATION PROBLEM!
 
         qclp, phi = self._qclp_model

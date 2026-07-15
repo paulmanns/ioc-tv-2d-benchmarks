@@ -1,3 +1,7 @@
+"""@brief TODO: module documentation.
+
+"""
+
 from functools import cached_property
 import numpy as np
 from sympy import Piecewise, symbols, sqrt, plot, exp, lambdify, diff
@@ -8,7 +12,18 @@ from sympy.printing import ccode
 
 
 class ExactSolution:
+    """@brief TODO: describe class.
+    """
+    
     def __init__(self, nu, alpha):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param nu TODO.
+        @param alpha TODO.
+        @return TODO.
+        """
+        
         self._nu = nu
         self._alpha = alpha
 
@@ -25,6 +40,12 @@ class ExactSolution:
 
     @cached_property
     def _coeffs(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         n = 9
         A = np.zeros((n,n))
         for i in range(0,n):
@@ -46,6 +67,13 @@ class ExactSolution:
         return coeffs
 
     def _psi_polynomial(self, x):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param x TODO.
+        @return TODO.
+        """
+        
         return self._coeffs[0] \
             + self._coeffs[1]*x**1 \
             + self._coeffs[2]*x**2 \
@@ -57,6 +85,12 @@ class ExactSolution:
             + self._coeffs[8]*x**8
     
     def _compute(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         plot_graphs = False
 
         if plot_graphs == True:
@@ -138,12 +172,24 @@ class ExactSolution:
     
     @cached_property
     def f_lbd(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         if self._f_lbd is None:
             self._compute()
         return self._f_lbd
 
     @cached_property
     def ud_lbd(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         if self._ud_lbd is None:
             self._compute()
         return self._ud_lbd

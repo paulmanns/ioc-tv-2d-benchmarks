@@ -1,3 +1,7 @@
+"""@brief TODO: module documentation.
+
+"""
+
 import logging
 import numpy as np
 import gurobipy as grb
@@ -8,6 +12,9 @@ import math
 
 # Solver for trust-region subproblem.
 class TRS:
+    """@brief TODO: describe class.
+    """
+    
     def __init__(
             self,
             c_vec,
@@ -27,6 +34,27 @@ class TRS:
             log_level=logging.INFO,                        
             ):
         # Input data for optimization problem.
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param c_vec TODO.
+        @param vol_vec TODO.
+        @param w_vec TODO.
+        @param Delta TODO.
+        @param wmin TODO.
+        @param wmax TODO.
+        @param tve TODO.
+        @param tvh TODO.
+        @param tvh_lazy TODO.
+        @param bnd TODO.
+        @param cuts TODO.
+        @param early_termination TODO.
+        @param dof_indices TODO.
+        @param dir_prefix TODO.
+        @param log_level TODO.
+        @return TODO.
+        """
+        
         self._c_vec = c_vec
         self._vol_vec = vol_vec
         self._vol_scal = vol_vec.min()**-1
@@ -68,6 +96,14 @@ class TRS:
         self.setup_ilp()
 
     def _setup_logging(self, log_dir_prefix, log_level):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param log_dir_prefix TODO.
+        @param log_level TODO.
+        @return TODO.
+        """
+        
         path = Path.cwd() / log_dir_prefix
         path.mkdir(parents=True, exist_ok=True)
         self._logger = logging.getLogger("trs")
@@ -86,6 +122,12 @@ class TRS:
         self._logger.propagate = False
 
     def setup_ilp(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         self._ilp = grb.Model("ilp")
         # create d
         #     variables, 
@@ -227,6 +269,13 @@ class TRS:
             self._cuts_box_call_ctr = 0
 
     def update_radius(self, Delta):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param Delta TODO.
+        @return TODO.
+        """
+        
         self._Delta = Delta
         self._scaled_Delta = self._Delta * self._vol_scal
         self._ilp.addConstr(
@@ -235,6 +284,14 @@ class TRS:
         )
     
     def incb_early_termination_handler(self, model, where):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param model TODO.
+        @param where TODO.
+        @return TODO.
+        """
+        
         if where == grb.GRB.Callback.MIP \
             and time.time() - self.start_time >= self.ET_MIN_TIME:
             objbst = model.cbGet(grb.GRB.Callback.MIP_OBJBST)
@@ -259,6 +316,14 @@ class TRS:
                     model.terminate()
 
     def incb_rounded_solution(self, model, where):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param model TODO.
+        @param where TODO.
+        @return TODO.
+        """
+        
         if self._compute_rounded_initialization \
             and where == grb.GRB.Callback.MIPNODE \
             and model.cbGet(grb.GRB.Callback.MIPNODE_STATUS) == grb.GRB.OPTIMAL:
@@ -311,6 +376,14 @@ class TRS:
             self._compute_rounded_initialization = False
 
     def tve_cb(self, model, where):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param model TODO.
+        @param where TODO.
+        @return TODO.
+        """
+        
         if self._cuts:
             self.incb_fullyconnected_cuttingplanes(model, where)
             self.incb_boxcuttingplanes(model, where)
@@ -318,11 +391,27 @@ class TRS:
             self.incb_early_termination_handler(model, where)
 
     def tvh_outer_cb(self, model, where):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param model TODO.
+        @param where TODO.
+        @return TODO.
+        """
+        
         if self._cuts:
             self.incb_fullyconnected_cuttingplanes(model, where)
             self.incb_boxcuttingplanes(model, where)
 
     def tvh_lazy_cb(self, model, where):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param model TODO.
+        @param where TODO.
+        @return TODO.
+        """
+        
         if self._cuts:
             self.incb_fullyconnected_cuttingplanes(model, where)
             self.incb_boxcuttingplanes(model, where)
@@ -331,6 +420,14 @@ class TRS:
             self.incb_early_termination_handler(model, where)
 
     def incb_fullyconnected_cuttingplanes(self, model, where):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param model TODO.
+        @param where TODO.
+        @return TODO.
+        """
+        
         if where == grb.GRB.Callback.MIPNODE \
                 and model.cbGet(grb.GRB.Callback.MIPNODE_STATUS) == grb.GRB.OPTIMAL:
             self._cuts_full_call_ctr+=1
@@ -462,6 +559,14 @@ class TRS:
    
         
     def incb_boxcuttingplanes(self, model, where):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param model TODO.
+        @param where TODO.
+        @return TODO.
+        """
+        
         if where == grb.GRB.Callback.MIPNODE \
                 and model.cbGet(grb.GRB.Callback.MIPNODE_STATUS) == grb.GRB.OPTIMAL:
             self._cuts_box_call_ctr+=1
@@ -597,6 +702,14 @@ class TRS:
                 
 
     def incb_tvh_lazyconstraints(self, model, where):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param model TODO.
+        @param where TODO.
+        @return TODO.
+        """
+        
         if where == grb.GRB.Callback.MIPSOL:
             d_vec = model.cbGetSolution(self._d)
             V_int_sca = model.cbGetSolution(self._V_int)
@@ -648,6 +761,12 @@ class TRS:
             self._tvh_ctr += 1
 
     def set_zero(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         self._logger.info("Providing d = 0.")
         self._d.Start = np.zeros((self._dof_indices.size)).tolist()
         self._d_slack.Start = np.zeros((self._dof_indices.size)).tolist()
@@ -667,6 +786,15 @@ class TRS:
             self._V_bnd.Start = np.sum(tv_bnd_slack)
 
     def solve(self, n, k, reg_offset):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param n TODO.
+        @param k TODO.
+        @param reg_offset TODO.
+        @return TODO.
+        """
+        
         path = Path.cwd() / self._dir_prefix / "grb_trs"
         path.mkdir(parents=True, exist_ok=True)
 
@@ -761,6 +889,13 @@ class TRS:
         return obj, d
    
     def compute_patch_selection_score(self, select_crit):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param select_crit TODO.
+        @return TODO.
+        """
+        
         if select_crit == "dof":
             return len(self._dof_indices)
         elif select_crit == "uniform":

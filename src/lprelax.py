@@ -1,3 +1,7 @@
+"""@brief TODO: module documentation.
+
+"""
+
 import logging
 import numpy as np
 import gurobipy as grb
@@ -6,6 +10,9 @@ from pathlib import Path
 
 # Solver for LP relaxation of trust-region subproblem without TVh.
 class LPRelax:
+    """@brief TODO: describe class.
+    """
+    
     def __init__(
             self,
             c_vec,
@@ -22,6 +29,24 @@ class LPRelax:
             log_level=logging.INFO,                        
             ):
         # Input data for optimization problem.
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param c_vec TODO.
+        @param vol_vec TODO.
+        @param w_vec TODO.
+        @param Delta TODO.
+        @param wmin TODO.
+        @param wmax TODO.
+        @param tve TODO.
+        @param bnd TODO.
+        @param cuts TODO.
+        @param dof_indices TODO.
+        @param dir_prefix TODO.
+        @param log_level TODO.
+        @return TODO.
+        """
+        
         self._c_vec = c_vec
         self._vol_vec = vol_vec
         self._vol_scal = vol_vec.min()**-1
@@ -47,6 +72,14 @@ class LPRelax:
         self._logger.info("Flag cuts (set to %d) not used so far but passed for future compatibility." % cuts)
 
     def _setup_logging(self, log_dir_prefix, log_level):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param log_dir_prefix TODO.
+        @param log_level TODO.
+        @return TODO.
+        """
+        
         path = Path.cwd() / log_dir_prefix
         path.mkdir(parents=True, exist_ok=True)
         self._logger = logging.getLogger("lprelax")
@@ -65,6 +98,12 @@ class LPRelax:
         self._logger.propagate = False
 
     def setup_lp(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         self._lp = grb.Model("lprelax")
         # create d
         #     variables, 
@@ -150,6 +189,13 @@ class LPRelax:
             )
     
     def update_radius(self, Delta):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param Delta TODO.
+        @return TODO.
+        """
+        
         self._Delta = Delta
         self._lp.addConstr(
             self._vol_scal * self._vol_vec[self._dof_indices] @ self._d_slack 
@@ -157,6 +203,14 @@ class LPRelax:
         )
     
     def solve(self, n, reg_offset):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param n TODO.
+        @param reg_offset TODO.
+        @return TODO.
+        """
+        
         path = Path.cwd() / self._dir_prefix / "grb_lprelax"
         path.mkdir(parents=True, exist_ok=True)
 

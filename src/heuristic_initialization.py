@@ -1,3 +1,7 @@
+"""@brief TODO: module documentation.
+
+"""
+
 import logging
 import numpy as np
 
@@ -6,6 +10,9 @@ from scipy.optimize import fmin_l_bfgs_b
 
 
 class HeuristicInitializer:
+    """@brief TODO: describe class.
+    """
+    
     def __init__(self,
                  f,
                  df,
@@ -17,6 +24,22 @@ class HeuristicInitializer:
                  wlim,
                  dir_prefix=".",
                  log_level=logging.INFO):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param f TODO.
+        @param df TODO.
+        @param fdf TODO.
+        @param alpha TODO.
+        @param rsmooth TODO.
+        @param drsmooth TODO.
+        @param rdrsmooth TODO.
+        @param wlim TODO.
+        @param dir_prefix TODO.
+        @param log_level TODO.
+        @return TODO.
+        """
+        
         self._f = f
         self._df = df
         self._fdf = fdf
@@ -28,6 +51,14 @@ class HeuristicInitializer:
         self._setup_logging(dir_prefix, log_level)
 
     def _setup_logging(self, log_dir_prefix, log_level):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param log_dir_prefix TODO.
+        @param log_level TODO.
+        @return TODO.
+        """
+        
         path = Path.cwd() / log_dir_prefix
         path.mkdir(parents=True, exist_ok=True)
         self._logger = logging.getLogger("heuristic_initializer")
@@ -45,11 +76,25 @@ class HeuristicInitializer:
         self._logger.propagate = False
 
     def _obj(self, w):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param w TODO.
+        @return TODO.
+        """
+        
         f, df = self._fdf(w)
         r, dr = self._rdrsmooth(w)
         return f + self._alpha * r, df + self._alpha * dr
 
     def solve_smooth_relaxation(self, w0):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param w0 TODO.
+        @return TODO.
+        """
+        
         assert w0.ndim == 1
         n_w = w0.size
         self._logger.info("Begin optimizing smooth relaxation.")

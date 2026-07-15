@@ -1,3 +1,7 @@
+"""@brief TODO: module documentation.
+
+"""
+
 import logging
 import numpy as np
 from functools import cached_property
@@ -15,8 +19,23 @@ from mpi4py import MPI
 class TVe:
     # Creates rectangular axis-aligned control grid of rectangular axis-aligned 
     # discretization cells.
+    """@brief TODO: describe class.
+    """
+    
     def __init__(self, xlim, ylim, nx, ny,
                  dir_prefix=".", log_level=logging.INFO):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param xlim TODO.
+        @param ylim TODO.
+        @param nx TODO.
+        @param ny TODO.
+        @param dir_prefix TODO.
+        @param log_level TODO.
+        @return TODO.
+        """
+        
         assert xlim.size == 2
         assert ylim.size == 2
         self._xlim = xlim
@@ -31,6 +50,14 @@ class TVe:
         self._DG0 = fem.functionspace(self._mesh, ("DG", 0))
 
     def _setup_logging(self, log_dir_prefix, log_level):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param log_dir_prefix TODO.
+        @param log_level TODO.
+        @return TODO.
+        """
+        
         path = Path.cwd() / log_dir_prefix
         path.mkdir(parents=True, exist_ok=True)
         self._logger = logging.getLogger("tve")
@@ -48,6 +75,12 @@ class TVe:
         self._logger.propagate = False
 
     def _setup_mesh(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         pt_bottom_left = np.array([self._xlim[0], self._ylim[0]])
         pt_top_right = np.array([self._xlim[1], self._ylim[1]])
         self._mesh = mesh.create_rectangle(
@@ -61,6 +94,12 @@ class TVe:
         )
 
     def _create_f2s(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         self._mesh.topology.create_connectivity(
             self._mesh.topology.dim - 1, self._mesh.topology.dim
         )
@@ -69,6 +108,12 @@ class TVe:
         )
 
     def _create_s2f(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         self._mesh.topology.create_connectivity(
             self._mesh.topology.dim, self._mesh.topology.dim - 1
         )
@@ -77,6 +122,12 @@ class TVe:
         )
    
     def _create_ido_csr(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         self._logger.info("Assembling interior differences operator ...")
         facet_dim = 1
         sqr_dim = 2
@@ -111,6 +162,12 @@ class TVe:
         return ido_csr
 
     def _create_bdo_csr(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         self._logger.info("Assembling boundary differences operator ...")
         facet_dim = 1
         sqr_dim = 2
@@ -137,36 +194,86 @@ class TVe:
         return bdo_csr
     
     def _create_dof2ctr(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         return self._DG0.tabulate_dof_coordinates()[:,:2]
 
     @cached_property
     def _dof2ctr(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         return self._create_dof2ctr()
 
     @cached_property
     # facets (edges) to squares map
     def _f2s(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         return self._create_f2s()
 
     @cached_property
     # squares to facets (edges) map
     def _s2f(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         return self._create_s2f()
 
     @cached_property
     # interior differences operator
     def _ido_csr(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         return self._create_ido_csr()
     
     @cached_property
     # boundary differences operator
     def _bdo_csr(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         return self._create_bdo_csr()    
 
     def _eval_interior_differences(self, w_vec):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param w_vec TODO.
+        @return TODO.
+        """
+        
         return self._ido_csr @ w_vec
 
     def _eval_boundary_differences(self, w_vec):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param w_vec TODO.
+        @return TODO.
+        """
+        
         return self._bdo_csr @ w_vec
     
     # scale_tv_int = True indicates that the interior facets are scaled by one
@@ -176,6 +283,15 @@ class TVe:
     # bnd = True indicates that TV of the boundary is computed and added to the
     #     TV term assuming homogeneous Dirichlet boundary data.
     def eval_tve(self, w_vec, scale_tv_int=False, bnd=False):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param w_vec TODO.
+        @param scale_tv_int TODO.
+        @param bnd TODO.
+        @return TODO.
+        """
+        
         tv_int = np.linalg.norm(self._eval_interior_differences(w_vec), 1)
         tv_bnd = 0.
         if bnd:

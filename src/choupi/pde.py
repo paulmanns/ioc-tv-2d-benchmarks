@@ -1,3 +1,7 @@
+"""@brief TODO: module documentation.
+
+"""
+
 import numpy as np
 from functools import cached_property
 from scipy.sparse.linalg import factorized
@@ -12,7 +16,21 @@ from mpi4py import MPI
 import src.utility as utility
 
 class PDE:
+    """@brief TODO: describe class.
+    """
+    
     def __init__(self, xlim, ylim, nx, ny, nu):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param xlim TODO.
+        @param ylim TODO.
+        @param nx TODO.
+        @param ny TODO.
+        @param nu TODO.
+        @return TODO.
+        """
+        
         self._xlim = xlim
         self._ylim = ylim
         self._nx = nx
@@ -22,6 +40,12 @@ class PDE:
         self._create_fem_model()
 
     def _create_mesh_and_spaces(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         pt_bottom_left = np.array([self._xlim[0], self._ylim[0]])
         pt_top_right = np.array([self._xlim[1], self._ylim[1]])
         self._mesh = mesh.create_rectangle(
@@ -38,6 +62,12 @@ class PDE:
         self._CG1 = fem.functionspace(self._mesh, ("Lagrange", 1))
 
     def _create_fem_model(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         u = ufl.TrialFunction(self._CG1)
         v = ufl.TestFunction(self._CG1)
         w = ufl.TrialFunction(self._DG0)
@@ -51,15 +81,41 @@ class PDE:
 
     @cached_property
     def _Afac(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         return factorized(self._A)
 
     @cached_property
     def _ATfac(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         return factorized(self._A.T)
 
     def solve(self, w_dg0_vec):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param w_dg0_vec TODO.
+        @return TODO.
+        """
+        
         return self._Afac(self._MCGDG @ w_dg0_vec)
 
     def solve_adjoint(self, djdu_cg1_vec):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param djdu_cg1_vec TODO.
+        @return TODO.
+        """
+        
         return self._ATfac(-self._MCGCG @ djdu_cg1_vec)
     

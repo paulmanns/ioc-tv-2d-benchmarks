@@ -1,3 +1,7 @@
+"""@brief TODO: module documentation.
+
+"""
+
 import numpy as np
 from functools import cached_property
 from scipy.sparse.linalg import factorized, spsolve
@@ -15,6 +19,9 @@ from petsc4py import PETSc
 import src.utility as utility
 
 class PDE:
+    """@brief TODO: describe class.
+    """
+    
     def __init__(self, xlim, ylim, nx, ny, 
                  nu=0.04,
                  xlim_inflow=np.array([0.25, 0.75]),
@@ -24,6 +31,23 @@ class PDE:
                  c12_fun=lambda x: np.cos(2.*np.pi*x[1]),
                  c2=2.
         ):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param xlim TODO.
+        @param ylim TODO.
+        @param nx TODO.
+        @param ny TODO.
+        @param nu TODO.
+        @param xlim_inflow TODO.
+        @param inflow_fun TODO.
+        @param f_fun TODO.
+        @param c11_fun TODO.
+        @param c12_fun TODO.
+        @param c2 TODO.
+        @return TODO.
+        """
+        
         self._xlim = xlim
         self._ylim = ylim
         self._nx = nx
@@ -41,6 +65,12 @@ class PDE:
         self._setup_solve()
 
     def _create_mesh_and_spaces(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         pt_bottom_left = np.array([self._xlim[0], self._ylim[0]])
         pt_top_right = np.array([self._xlim[1], self._ylim[1]])
         self._mesh = mesh.create_rectangle(
@@ -64,6 +94,12 @@ class PDE:
    
 
     def _create_fem_model(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         u_cg1 = ufl.TrialFunction(self._CG1)
         u_dg0 = ufl.TrialFunction(self._DG0)
         v_cg1 = ufl.TestFunction(self._CG1)        
@@ -74,6 +110,12 @@ class PDE:
         self._MDG0CG1 = utility.assemble_csr(fem.form(u_cg1*v_dg0*ufl.dx))
 
     def _setup_boundary_condition(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         ndof_CG1 = self._CG1.dofmap.index_map.size_global \
             * self._CG1.dofmap.index_map_bs
         
@@ -144,6 +186,12 @@ class PDE:
         self._bc_P = np.diag(diag)  
 
     def _setup_solve(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         self._w = fem.Function(self._DG0)
         self._dw = ufl.TrialFunction(self._DG0)
         self._A_bclifting = None
@@ -160,9 +208,22 @@ class PDE:
 
     @cached_property
     def _PbcMCG1CG1(self):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @return TODO.
+        """
+        
         return self._bc_P @ self._MCG1CG1
 
     def A_bclifting_fac(self, w_vec):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param w_vec TODO.
+        @return TODO.
+        """
+        
         if self._A_bclifting_fac is None \
         or not np.allclose(self._w.x.array, w_vec):
             self._w.x.array[:] = w_vec
@@ -185,6 +246,13 @@ class PDE:
                self._A_bclifting_rhs_vec
 
     def solve(self, w_dg0_vec):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param w_dg0_vec TODO.
+        @return TODO.
+        """
+        
         _, A_bc_fac, A_bc_rhs_vec = self.A_bclifting_fac(w_dg0_vec)
         rhs_vec = self._PbcMCG1CG1 @ self._f_vec \
             + self._bc_vec - A_bc_rhs_vec
@@ -193,6 +261,15 @@ class PDE:
         return u_vec
 
     def solve_adjoint(self, w_dg0_vec, u_cg1_vec, djdu_cg1_vec):
+        """@brief TODO: describe function.
+
+        @param self TODO.
+        @param w_dg0_vec TODO.
+        @param u_cg1_vec TODO.
+        @param djdu_cg1_vec TODO.
+        @return TODO.
+        """
+        
         A_bc, _, _ = self.A_bclifting_fac(w_dg0_vec)
         u_ = fem.Function(self._CG1)
         u_.x.array[:] = u_cg1_vec

@@ -1,3 +1,7 @@
+"""@brief TODO: module documentation.
+
+"""
+
 import itertools
 import numpy as np
 from functools import partial
@@ -17,6 +21,19 @@ def run_ad_patches(cuts_=False,
                    early_termination=False,
                    heuristic_ini_=False, #add
                    save_ctrls_=False):
+    """@brief TODO: describe function.
+
+    @param cuts_ TODO.
+    @param npx TODO.
+    @param npy TODO.
+    @param overlapx TODO.
+    @param overlapy TODO.
+    @param early_termination TODO.
+    @param heuristic_ini_ TODO.
+    @param save_ctrls_ TODO.
+    @return TODO.
+    """
+    
     for use_tvh in [False, True]:
         np.random.seed(25092025)
         dir_prefix = "ad_%d_%d_patches_%d_%d" \
