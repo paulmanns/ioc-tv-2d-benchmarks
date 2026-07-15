@@ -196,45 +196,29 @@ class TRS:
             bnd_rect_dofidx22didx = \
                 ny * np.rint((bnd_rect_ctrs[:, 0] - xmin) / hx) \
                 + np.rint((bnd_rect_ctrs[:, 1] - ymin) / hy)
-
-            mylist= [[round(10000000*self._tve._dof2ctr[self._dof_indices[i]][0]), round(10000000*self._tve._dof2ctr[self._dof_indices[i]][1]), i] for i in range(len(self._dof_indices))]  #not ideal change?
-            myw = [self._w_vec[self._dof_indices[i]] for i in range(self._dof_indices.size)]
-            mylist.sort(key=lambda i: (i[0], i[1]))
-
-            sqrtoog={}
-            for i in range(len(mylist)):
-                sqrtoog[i] = mylist[i][2]             
+            bnd_rect_2didx2dofidx = np.argsort(bnd_rect_dofidx22didx)
             
-            myzetadic={}
-            zetafactor={}
-            index = self._tve._ido_csr[:, self._dof_indices].nonzero()
-            coord = 0
-            csrmatrix = self._tve._ido_csr[:, self._dof_indices]
-            for i in range(csrmatrix.shape[0]):
-                counter=0
-                while (coord< len(index[0]) and index[0][coord] <= i):
-                    coord +=1
-                    counter +=1
-                if counter == 2:
-                    entry1= index[1][coord-2]
-                    entry2 = index[1][coord-1] 
-                    val1 = bnd_rect_dofidx22didx[entry1]
-                    val2 = bnd_rect_dofidx22didx[entry2]
-                    #assert bnd_rect_dofidx22didx[entry1] == val1
-                    #assert bnd_rect_dofidx22didx[entry2] == val2
+            zeta_csr = self._tve._ido_csr[:, self._dof_indices]
+            zeta_info_per_row = [
+                (
+                    tuple(np.sort(bnd_rect_dofidx22didx[zeta_csr.indices[zeta_csr.indptr[i]:zeta_csr.indptr[i+1]]])), 
+                    i,
+                    np.abs(zeta_csr.data[zeta_csr.indptr[i]])
+                )
+                for i in range(zeta_csr.shape[0])
+                if zeta_csr.indptr[i] != zeta_csr.indptr[i+1]
+            ]
 
-                    if val1< val2:
-                        myzetadic[(val1,val2)] = self._tv_int_slack[i]
-                        zetafactor[(val1,val2)] = abs(csrmatrix.data[coord-2])
-                    else:
-                        myzetadic[(val2,val1)] = self._tv_int_slack[i]
-                        zetafactor[(val2,val1)] = abs(csrmatrix.data[coord-2])
-            
-            self._cuts_d = [self._d[sqrtoog[i]].item()  for i in range(nx*ny)]
-            self._cuts_dslack = [self._d_slack[sqrtoog[i]].item()  for i in range(nx*ny)]
-            self._cuts_w_float = np.array([myw[sqrtoog[i]] for i in range(len(myw))]) #self._ilp._w)
-            self._ilp._myzetadic = myzetadic
-            self._ilp._zetafactor = zetafactor
+            self._cuts_zeta_var_dict = {
+                key:self._tv_int_slack[i] for key, i, _ in zeta_info_per_row
+            }
+            self._cuts_zeta_fac_dict = {
+                key:factor for key, _, factor in zeta_info_per_row
+            }
+
+            self._cuts_d = [self._d[i].item() for i in bnd_rect_2didx2dofidx]
+            self._cuts_dslack = [self._d_slack[i].item() for i in bnd_rect_2didx2dofidx]
+            self._cuts_w_float = self._w_vec[bnd_rect_mask][bnd_rect_2didx2dofidx]
             self._cuts_ny = ny
             self._cuts_nx = nx
             self._cuts_full_applied_ctr = 0
@@ -359,11 +343,9 @@ class TRS:
             ny = self._cuts_ny
             nx = self._cuts_nx
             
-            zetafactor= model._zetafactor
             wmin = round(self._wmin)
             wmax = round(self._wmax)
             Delta = round(self._scaled_Delta)
-            myzetadic=model._myzetadic
             
             #get LP relaxation sol
             drel = np.array(model.cbGetNodeRel(self._cuts_d))
@@ -470,7 +452,7 @@ class TRS:
                 grb.quicksum(rho * self._cuts_dslack[i] for i in dslackset_G) \
                 + grb.quicksum(rho * dsign[i]*self._cuts_d[i] for i in dset_G) \
                 - rho * capoffset \
-                <= grb.quicksum(0.5* addcost_value *(1.0/zetafactor[key])* myzetadic[key] 
+                <= grb.quicksum(0.5* addcost_value *(1.0/self._cuts_zeta_fac_dict[key])* self._cuts_zeta_var_dict[key] 
                                 for key, addcost_value in G_added_costs.items()) \
                 - grb.quicksum(bigM * self._cuts_dslack[i] for i in dslackset_uses_cap) \
                 - grb.quicksum(bigM * dsign[i]*self._cuts_d[i] for i in dset_uses_cap) \
@@ -490,12 +472,10 @@ class TRS:
                 and self._cuts_box_call_ctr < self.BBCB_MAX_CALLS:
             ny = self._cuts_ny
             nx = self._cuts_nx
-            zetafactor= model._zetafactor
             wmin = round(self._wmin)
             wmax = round(self._wmax)
 
             Delta = round(self._scaled_Delta)
-            myzetadic=model._myzetadic
                         
             drel = np.array(model.cbGetNodeRel(self._cuts_d))
 
@@ -608,7 +588,7 @@ class TRS:
                     for i in gridnodes \
                     if self._cuts_w_float[i] == takenval and i in dset) \
                 - kappa_rho* capoffset \
-                <= grb.quicksum((1.0/zetafactor[key])* myzetadic[key] for key in mykeys) \
+                <= grb.quicksum((1.0/self._cuts_zeta_fac_dict[key])* self._cuts_zeta_var_dict[key] for key in mykeys) \
                 + bigM * (Delta-remcap) \
                 - bigM *  grb.quicksum( self._cuts_dslack[i] for i in usescap if i in dslackset) \
                 - bigM *  grb.quicksum( dsign[i]* self._cuts_d[i] for i in usescap if i in dset)
