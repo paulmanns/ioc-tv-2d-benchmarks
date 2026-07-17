@@ -1,5 +1,4 @@
-"""@brief TODO: module documentation.
-
+"""@brief Auxiliary functions and classes used by the other modules.
 """
 
 import logging
@@ -16,15 +15,15 @@ from pathlib import Path
 from petsc4py import PETSc
 
 
-def make_w_integer_in_limits(w, wlim):
+def make_w_integer_in_limits(w_vec, wlim):
     """@brief Computes max(min(round(w), max(wlim)), min(wlim)).
 
-    @param w input control (assumed to be integer).
+    @param w_vec input control (1D np.array of integers stored as floats).
     @param wlim control limits (assumed to be integer).
     @return max(min(round(w), max(wlim)), min(wlim))
     """
     
-    return np.minimum(np.maximum(np.rint(w), np.min(wlim)), np.max(wlim))
+    return np.minimum(np.maximum(np.rint(w_vec), np.min(wlim)), np.max(wlim))
 
 
 def save_wu(w_vec, fn, opt_, dir_prefix_, save_ctrls_):
@@ -32,7 +31,7 @@ def save_wu(w_vec, fn, opt_, dir_prefix_, save_ctrls_):
     state vector to disk and. Saves the control vector as npy-file to disk if
     the flag save_ctrls_ is True.
 
-    @param w_vec input control (np.array of floats).
+    @param w_vec input control (1D np.array of floats).
     @param fn filename.
     @param opt_ optimization object.
     @param dir_prefix_ directory prefix.
@@ -49,11 +48,12 @@ def save_wu(w_vec, fn, opt_, dir_prefix_, save_ctrls_):
 
 
 def indices_to_mask(indices, shape):
-    """@brief TODO: describe function.
+    """@brief returns a boolean mask of given shape with True at the specified
+        indices and False elsewhere.
 
-    @param indices TODO.
-    @param shape TODO.
-    @return TODO.
+    @param indices list or array of indices to be set to True in the mask.
+    @param shape shape of the output boolean mask.
+    @return boolean mask of given shape with True at the specified indices and False
     """
     
     mask = np.zeros(shape, dtype=bool)
@@ -61,45 +61,46 @@ def indices_to_mask(indices, shape):
     return mask
 
 
-def assemble_vec(a):
-    """@brief TODO: describe function.
+def assemble_vec(form):
+    """@brief converts a dolfinx.fem form to a vector (1D np.array).
 
-    @param a TODO.
-    @return TODO.
+    @param form dolfinx.fem form to be converted to a vector.
+    @return 1D np.array containing the assembled vector.
     """
     
-    V = fem.petsc.create_vector(a)
-    fem.petsc.assemble_vector(V, a)
+    V = fem.petsc.create_vector(form)
+    fem.petsc.assemble_vector(V, form)
     V.assemble()
     return V.getArray()
 
 
-def assemble_csr(a, bcs=[]):
-    """@brief TODO: describe function.
+def assemble_csr(form, bcs=[]):
+    """@brief converts a dolfinx.fem form with boundary conditions bcs to a
+    sparse matrix in Compressed Sparse Row (CSR) format.
 
-    @param a TODO.
-    @param bcs TODO.
-    @return TODO.
+    @param form dolfinx.fem form to be converted to a sparse matrix.
+    @param bcs boundary conditions.
+    @return sparse matrix in CSR format.
     """
     
-    A = fem.petsc.create_matrix(a)
-    fem.petsc.assemble_matrix(A, a, bcs=bcs)
+    A = fem.petsc.create_matrix(form)
+    fem.petsc.assemble_matrix(A, form, bcs=bcs)
     A.assemble()
     return csr_matrix(A.getValuesCSR()[::-1], shape=A.size)
 
 
-def project(uu, V):
-    """@brief TODO: describe function.
+def project(fun, V):
+    """@brief projects a dolfinx.fem function fun onto a function space V.
 
-    @param uu TODO.
-    @param V TODO.
-    @return TODO.
+    @param fun dolfinx.fem function to be projected.
+    @param V function space onto which to project.
+    @return projected function.
     """
     
     u = ufl.TrialFunction(V)
     v = ufl.TestFunction(V)
     L = u*v*ufl.dx
-    rhs = uu*v*ufl.dx
+    rhs = fun*v*ufl.dx
     problem = fem.petsc.LinearProblem(
         L, rhs, bcs=[],
         petsc_options={"ksp_type":"preonly", "pc_type":"lu"}
@@ -109,12 +110,13 @@ def project(uu, V):
 
 
 def filter_rectangle_dofs(xlim, ylim, V):
-    """@brief TODO: describe function.
+    """@brief computes the indices of the dofs of a function space V that are
+    located within a rectangle defined by xlim and ylim.
 
-    @param xlim TODO.
-    @param ylim TODO.
-    @param V TODO.
-    @return TODO.
+    @param xlim np.array of [min, max] x-coordinates.
+    @param ylim np.array of [min, max] y-coordinates.
+    @param V function space.
+    @return np.array of indices of dofs within the rectangle.
     """
     
     coors = V.tabulate_dof_coordinates()[:,:2]
@@ -125,12 +127,14 @@ def filter_rectangle_dofs(xlim, ylim, V):
 
 # only works correctly if the meshes underlying the function spaces coincide
 def interpolate_vec2vec(vec, V_src, V_dst):
-    """@brief TODO: describe function.
+    """@brief interpolates a the vector data vec of a function of a function
+    space V_src to a vector defined on a function space V_dst. It is assumed
+    that the meshes underlying the function spaces coincide.
 
-    @param vec TODO.
-    @param V_src TODO.
-    @param V_dst TODO.
-    @return TODO.
+    @param vec 1D np.array of vector data.
+    @param V_src source function space.
+    @param V_dst destination function space.
+    @return 1D np.array of interpolated vector data.
     """
     
     f_V1 = fem.Function(V_src)
@@ -141,17 +145,18 @@ def interpolate_vec2vec(vec, V_src, V_dst):
 
 
 class RT0RectangleDofMap:
-    # It is assumed that the passed RT0 function space is created on a
-    # rectangular mesh (created with dolfinx.mesh.create_rectangle).
-    """@brief TODO: describe class.
+    """@brief Container class for the facet-to-dof and the facet-to-h (= facet
+    width) map of an RT0 function space defined on a rectangular mesh. It is
+    assumed that the passed RT0 function space is created on a rectangular mesh
+    (created with dolfinx.mesh.create_rectangle).
     """
     
     def __init__(self, RT0):
-        """@brief TODO: describe function.
+        """@brief Constructor of the RT0RectangleDofMap class.
 
-        @param self TODO.
-        @param RT0 TODO.
-        @return TODO.
+        @param self Self.
+        @param RT0 RT0 function space defined on a rectangular mesh.
+        @return nothing
         """
         
         facet_dim = 1
@@ -175,15 +180,18 @@ class RT0RectangleDofMap:
 
 
 class DG0OnSqrImageDofMap:
-    """@brief TODO: describe class.
+    """@brief Container class for the mapping between the dofs of a DG0 function
+    space and the pixels of a square image when the DG0 function space is
+    defined on a square with the same number of grid cells in the x- and
+    y-direction as the square image
     """
     
     def __init__(self, DG0):
-        """@brief TODO: describe function.
+        """@brief Constructor of the DG0OnSqrImageDofMap class.
 
-        @param self TODO.
-        @param DG0 TODO.
-        @return TODO.
+        @param self Self.
+        @param DG0 DG0 function space defined on a square image.
+        @return nothing.
         """
         
         ctrs = DG0.tabulate_dof_coordinates()[:,:2]
@@ -199,19 +207,20 @@ class DG0OnSqrImageDofMap:
 
 
 class DG0ImageDofMap:
-    """@brief TODO: describe class.
+    """@brief Container class for the mapping between the dofs of a DG0 function
+    space and the pixels of a square image.
     """
     
     def __init__(self, DG0, xlim, ylim, nx, ny):
-        """@brief TODO: describe function.
+        """@brief Constructor of the DG0ImageDofMap class.
 
-        @param self TODO.
-        @param DG0 TODO.
-        @param xlim TODO.
-        @param ylim TODO.
-        @param nx TODO.
-        @param ny TODO.
-        @return TODO.
+        @param self Self.
+        @param DG0 DG0 function space defined on a square image.
+        @param xlim Limits of the image in the x-direction.
+        @param ylim Limits of the image in the y-direction.
+        @param nx Number of grid cells of the image in the x-direction.
+        @param ny Number of grid cells of the image in the y-direction.
+        @return nothing.
         """
         
         pt_bottom_left = np.array([xlim[0], ylim[0]])
@@ -233,22 +242,24 @@ class DG0ImageDofMap:
         self.img2dg0 = np.transpose(self.dg02img)
 
 
-# Maps dofs (grid cell centers) of DG0 function space on fine mesh to dofs (grid
-# cell centers) of DG0 function space on coarse mesh. It is assumed that every
-# grid cell of the coarse mesh consists of the same number grid cells of the
-# fine mesh.
 class DG0DG0DofMap:
-    """@brief TODO: describe class.
+    """@brief Container class for the mapping between the dofs of two DG0
+    function spaces. Maps dofs (grid cell centers) of DG0 function space on
+    fine mesh to dofs (grid cell centers) of DG0 function space on coarse mesh.
+    It is assumed that every grid cell of the coarse mesh consists of the same
+    number grid cells of the fine mesh. Allows to filter the dofs of the fine
+    mesh by a boolean mask.
     """
     
     def __init__(self, DG0_fine, DG0_coarse, filter_fine=None):
-        """@brief TODO: describe function.
+        """@brief Constructor of the DG0DG0DofMap class.
 
-        @param self TODO.
-        @param DG0_fine TODO.
-        @param DG0_coarse TODO.
-        @param filter_fine TODO.
-        @return TODO.
+        @param self Self.
+        @param DG0_fine DG0 function space defined on the fine mesh.
+        @param DG0_coarse DG0 function space defined on the coarse mesh.
+        @param filter_fine Optional filter for the dofs of the fine mesh
+        to be considered in the map.
+        @return nothing.
         """
         
         ctrs_coarse = DG0_coarse.tabulate_dof_coordinates()[:,:2]
@@ -309,12 +320,18 @@ class DG0DG0DofMap:
 
        
 def fd_check(opt, g_vec, w_vec):
-    """@brief TODO: describe function.
+    """@brief Finite difference check of the gradient g_vec of the objective
+    function of an opt object at the point w_vec. The function computes the
+    finite difference approximation of the gradient and compares it to g_vec.
+    The result is outputed to the console for different values of the step size
+    h. The function also checks that the mapping from fine to coarse dofs is consistent.
 
-    @param opt TODO.
-    @param g_vec TODO.
-    @param w_vec TODO.
-    @return TODO.
+    @param opt Optimization object that contains functions to compute the
+    objective function fu.
+    @param g_vec 1D np.array containing the gradient of the objective function
+    at the point w_vec to be checked.
+    @param w_vec Point at which to check the gradient.
+    @return nothing.
     """
     
     loh = [1e-1,1e-2,1e-3,1e-4,1e-5,1e-6,1e-7,1e-8,1e-9,1e-10]
@@ -348,24 +365,27 @@ def fd_check(opt, g_vec, w_vec):
 
 
 def remove_handler_from_logger(logger, handler):
-      """@brief TODO: describe function.
+      """@brief Removes a handler from a logger and closes the handler.
 
-      @param logger TODO.
-      @param handler TODO.
-      @return TODO.
+      @param logger Logger from which to remove the handler.
+      @param handler Handler to be removed from the logger.
+      @return nothing.
       """
       
       logger.removeHandler(handler)
       handler.close()
 
-# TODO: the clear_loggers function relies on a unique identification of the
-# output subdirectory name for the experiments. This should be improved
-# at some point in the future.
-def clear_loggers(dir_prefix):
-    """@brief TODO: describe function.
 
-    @param dir_prefix TODO.
-    @return TODO.
+def clear_loggers(dir_prefix):
+    """@brief Clears all loggers that have a file handler with a filename
+    containing the specified directory prefix. This is useful for cleaning up
+    loggers before running tests or reinitializing logging. Note that the
+    clear_loggers function relies on a unique identification of the
+    output subdirectory name for the experiments. This may be improved
+    at some point in the future.
+
+    @param dir_prefix Directory prefix to identify log files.
+    @return nothing.
     """
     
     loggers = filter(
