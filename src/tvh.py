@@ -1,5 +1,5 @@
-"""@brief TODO: module documentation.
-
+"""@brief Total Variation discretization in RT0 on mesh of rectangular
+quadrilaterals with mesh size h (TVh). 
 """
 
 import logging
@@ -22,49 +22,54 @@ import src.utility as utility
 from src.tve import TVe
 
 
-# TVh class handling TVh regularization in 2D. The theory is laid out in
-# Schiemann, Annika, and Paul Manns. "Discretization of total variation in
-# optimization with integrality constraints." SIAM Journal on Numerical Analysis 
-# 63.1 (2025): 437-460.
-#
-# This code currently only supports Raviart--Thomas functions of lowest order on
-# a grid of rectangular quadrilaterals that discretize a rectangular domain.
-#
-# In the implementation, it is assumed that the ordering of the dofs per
-# rectangular (quadrilateral) grid cell is:
-# * dofs 0 and 3 on edges that are parallel to the y axis, dof 0 left of dof 3.
-# * dofs 1 and 2 on edges that are parallel to the x axis, dof 1 below of dof 2.
-# Visualization:
-# 
-#            A--dof 2--B 
-#            |         |
-#          dof 0     dof 3
-#            |         |
-#            C--dof 1--D
-#
-# Note that dof i = integrate function dot normal over edge i; see
-# https://defelement.org/elements/examples/quadrilateral-raviart-thomas-lagrange-0.html
-#
-# phi(A) = (f[dof 0], f[dof 2])^T
-# phi(B) = (f[dof 3], f[dof 2])^T
-# phi(C) = (f[dof 0], f[dof 1])^T
-# phi(D) = (f[dof 3], f[dof 1])^T
 class TVh:
-    # Creates rectangular axis-aligned control grid of rectangular axis-aligned 
-    # discretization cells.
-    """@brief TODO: describe class.
+    """@brief TVh class handling TVh regularization in 2D. The theory is laid
+    out in Schiemann, Annika, and Paul Manns. "Discretization of total variation
+    in optimization with integrality constraints." SIAM Journal on Numerical
+    Analysis 63.1 (2025): 437-460.
+    
+    This code currently supports Raviart--Thomas functions of lowest order
+    on a grid of rectangular quadrilaterals that discretize a rectangular
+    domain.
+    
+    The implementation assumes that the ordering of the dofs per
+    rectangular (quadrilateral) grid cell is:
+    * dofs 0 and 3 on edges that are parallel to the y axis, dof 0 left of dof 3.
+    * dofs 1 and 2 on edges that are parallel to the x axis, dof 1 below of dof
+    2.
+    
+    Visualization:
+    
+            A--dof 2--B 
+            |         |
+          dof 0     dof 3
+            |         |
+            C--dof 1--D
+
+    Note that dof i = integrate function dot normal over edge i; see  
+    https://defelement.org/elements/examples/quadrilateral-raviart-thomas-lagrange-0.html
+
+    phi(A) = (f[dof 0], f[dof 2])^T
+    phi(B) = (f[dof 3], f[dof 2])^T
+    phi(C) = (f[dof 0], f[dof 1])^T
+    phi(D) = (f[dof 3], f[dof 1])^T
+    Creates rectangular axis-aligned control grid of rectangular axis-aligned 
+    discretization cells.
     """
     
     def __init__(self, tve, nx, ny, dir_prefix=".", log_level=logging.INFO):
-        """@brief TODO: describe function.
+        """@brief Constructor for TVh class.
 
-        @param self TODO.
-        @param tve TODO.
-        @param nx TODO.
-        @param ny TODO.
-        @param dir_prefix TODO.
-        @param log_level TODO.
-        @return TODO.
+        @param self Self.
+        @param tve TVe object containing information on the control grid
+        (\tau-grid in Manns and Schiemann 2025).
+        @param nx number of cells in x-direction of h-grid (see Manns and
+        Schiemann 2025).
+        @param ny number of cells in y-direction of h-grid (see Manns and
+        Schiemann 2025).
+        @param dir_prefix directory prefix for logging.
+        @param log_level logging level.
+        @return nothing.
         """
         
         assert isinstance(tve, TVe)
@@ -79,12 +84,12 @@ class TVh:
         self._RT0 = fem.functionspace(self._mesh, ("RT", 1))
 
     def _setup_logging(self, log_dir_prefix, log_level):
-        """@brief TODO: describe function.
+        """@brief Setup logger for TVh class.
 
-        @param self TODO.
-        @param log_dir_prefix TODO.
-        @param log_level TODO.
-        @return TODO.
+        @param self Self.
+        @param log_dir_prefix directory prefix for logging.
+        @param log_level logging level.
+        @return nothing.
         """
         
         path = Path.cwd() / log_dir_prefix
@@ -104,10 +109,10 @@ class TVh:
         self._logger.propagate = False
 
     def _setup_mesh(self):
-        """@brief TODO: describe function.
+        """@brief Setup mesh (h-grid in Manns and Schiemann 2025) for TVh class.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return nothing.
         """
         
         assert self._tve._nx >= self._nx and self._tve._nx % self._nx == 0
@@ -128,10 +133,14 @@ class TVh:
         )        
 
     def _create_MDGRT(self):
-        """@brief TODO: describe function.
+        """@brief Creates the matrix MDGRT in CSR format that implements
+        \int_\Omega w \div \phi so that a np.array with the dofs of the DG0
+        function on the h-grid can be multiplied from the left and a np.array
+        with the dofs of the RT0 function on the h-grid can be multiplied from
+        the right.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return the assembled CSR matrix.
         """
         
         w_test = ufl.TestFunction(self._DG0)
@@ -141,10 +150,14 @@ class TVh:
         )
 
     def _create_qclp_model(self):
-        """@brief TODO: describe function.
+        """@brief Creates a Gurobi model for a quadratically constrained linear
+        program (QCLP) to compute a TVh-maximizing dual vector field phi in RT0 for
+        the given w in DG0, that is, a phi that maximizes
+        \int_\Omega w \div \phi subject to quadratic constraints that ensure
+        sup_x \|phi(x)\| <= 1 .
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return the assembled Gurobi model and the decision variables for phi.
         """
         
         self._logger.info("Assembling qlcp model ...")
@@ -192,7 +205,7 @@ class TVh:
         qclp.setParam("OutputFlag", 0)
 
         path = Path.cwd() / self._dir_prefix
-        path.mkdir(parents=True, exist_ok=True)
+        path.mkdir(parC a quents=True, exist_ok=True)
         np.savetxt(str(path / "tvh_dof_list.csv"),
                    dof_map.dof_list, delimiter=",")
         np.savetxt(str(path / "tvh_dof_h.csv"), dof_map.dof_h, delimiter=",")
@@ -204,48 +217,58 @@ class TVh:
 
     @cached_property
     def _MDGRT(self):
-        """@brief TODO: describe function.
+        """@brief Cached property for the matrix MDGRT in CSR format created by
+        self._create_MDGRT.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return the assembled MDGRT matrix in CSR format.
         """
         
         return self._create_MDGRT()
 
     @cached_property
     def _qclp_model(self):
-        """@brief TODO: describe function.
+        """@brief Cached property for the Gurobi model and decision variables
+        for phi in the QCLP.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return the assembled Gurobi QCLP model and the decision variables for
+        phi in it.
         """
         
         return self._create_qclp_model()
 
     @cached_property
     def _tau2h_mat(self):
-        """@brief TODO: describe function.
+        """@brief Cached property for the fine2coarse matrix that maps a vector
+        of dofs of a DG0 function on the tau-grid (control grid, finer) to a
+        vector of dofs of a DG0 function on the h-grid (RT0 grid, coarser).
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return fine2coarse matrix object for the mapping.
         """
         
         return utility.DG0DG0DofMap(self._tve._DG0, self._DG0).f2c
 
-    # w_vec is expected to be an array whose size matches the number of DG0 dofs
-    #     in the object tve of class TV that is passed to the constructor.
-    # bnd = True indicates that TV of the boundary is computed and added to the
-    #     TVh term assuming homogeneous Dirichlet boundary data.
     def eval_tvh(self, w_vec, bnd=False):
-        """@brief TODO: describe function.
+        """@brief Evaluates TVh(w), where w is in DG0 with values stored in
+        w_vec. TVh is computed by solving a quadratically constrained
+        optimization problem. w_vec is expected to be an array whose size
+        matches the number of DG0 dofs in the object tve of class TV that is
+        passed to the constructor. bnd = True indicates that TV of the boundary
+        is computed and added to the TVh term assuming homogeneous Dirichlet
+        boundary data.
 
-        @param self TODO.
-        @param w_vec TODO.
-        @param bnd TODO.
-        @return TODO.
+        @param self Self.
+        @param w_vec 1D np.array for the DG0 dof values for w.
+        @param bnd flag indicating whether to include a Dirichlet boundary
+        condition.
+        @return the evaluated TVh(w) value and the corresponding Mdivphi to
+        which w_vec can be multiplied from the left to obtain TVh(w) (excluding
+        the boundary term).
         """
         
-        tvh_int = 0. # TODO: CALL OPTIMIZATION PROBLEM!
+        tvh_int = 0.
 
         qclp, phi = self._qclp_model
         w_vec_red = self._tau2h_mat @ w_vec
@@ -260,9 +283,10 @@ class TVh:
 
         tv_bnd = 0.
         if bnd:
-            # TODO: Possible future improvement: Handle Dirichlet boundary
-            #       conditions by extendending the coarse RT0 grid with cells
-            #       outside of Omega, on which w is extended by zero.
+            # Possible future improvement: Handle Dirichlet boundary
+            # conditions for non-rectangular domains by extendending the coarse
+            # RT0 grid with cells outside of Omega, on which w is extended by
+            # zero.
             tv_bnd = np.linalg.norm(
                 self._tve._eval_boundary_differences(w_vec), 1
             )
