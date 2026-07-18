@@ -1,5 +1,6 @@
-"""@brief TODO: module documentation.
-
+"""@brief Total Variation smoothing (TVs) Module that implements a Huber
+smoothing of the Euclidean norm in \int_{\Omega} \|\nabla f\| for DG0
+functions.
 """
 
 from functools import cached_property
@@ -11,36 +12,34 @@ from scipy.sparse import diags, eye, vstack
 from dolfinx import fem, mesh
 from mpi4py import MPI
 
-# Implements a Huber smoothing of the Euclidean norm in
-# \int_{\Omega} \|\nabla f\| ; see appendix of
-# 
-# Chambolle, Tan, and Vaiter 2017. Accelerated alternating descent methods for
-# Dykstra-like problems. Journal of Mathematical Imaging and Vision, 59:481–497,
-# 2017.
-# 
-# Adjustments are necessary here to be able to use a piecewise constant f.
-# Thus the integration over \nabla f is substituted by summing scaled with h
-# over a central difference stencil as in
-#
-# Lai, Lucier, and Wang 2009. The Convergence of a central-difference
-# discretization of Rudin–Osher–Fatemi model for image denoising. Proceedings
-# of Scale Space and Variational Methods in Computer Vision (SSVM) 2009, Norway.
-
 class TVs:
-    """@brief TODO: describe class.
+    """@brief Implements a Huber smoothing of the Euclidean norm in 
+    \int_{\Omega} \|\nabla f\| ; see appendix of Chambolle, Tan, and Vaiter
+    2017. Accelerated alternating descent methods for Dykstra-like problems.
+    Journal of Mathematical Imaging and Vision, 59:481–497, 2017.
+    
+    Adjustments are necessary here to be able to use a piecewise constant f.
+    Thus the integration over \nabla f is substituted by summing scaled with h
+    over a central difference stencil as in Lai, Lucier, and Wang 2009. The
+    convergence of a central-difference discretization of Rudin–Osher–Fatemi
+    model for image denoising. Proceedings of Scale Space and Variational
+    Methods in Computer Vision (SSVM) 2009, Norway.
     """
     
     def __init__(self, 
                  tve,
                  epsilon,
                  bnd):
-        """@brief TODO: describe function.
+        """@brief Constructor of the TVs class.
 
-        @param self TODO.
-        @param tve TODO.
-        @param epsilon TODO.
-        @param bnd TODO.
-        @return TODO.
+        @param self Self.
+        @param tve TVe object that contains the mesh and function space
+        information for the control variable for which the TV regularization
+        is applied.
+        @param epsilon Smoothing parameter for Huber regularization.
+        @param bnd Flag indicating if TV is computed with a homogeneous
+        Dirichlet boundary condition or not
+        @return nothing.
         """
         
         self._tve = tve
@@ -48,14 +47,19 @@ class TVs:
         self._bnd = bnd
 
     def _create_centered_fd_stencil(self):
-        """@brief TODO: describe function.
+        """@brief creates a centered finite difference stencil for the gradient
+        in the (Huber-regularized) TV regularization when written as
+        \int_\Omega huber_\varepsilon(\nabla f), where huber_\varepsilon is
+        the Huber regularization of the Euclidean norm with smoothing
+        parameter \varepsilon.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return the centered finite difference stencil, the mesh size h, and
+        the number of cells.
         """
         
         dof_ctrs = self._tve._DG0.tabulate_dof_coordinates()[:,:2]
-        nsqr = dof_ctrs.shape[0]
+        ncells = dof_ctrs.shape[0]
 
         facet_dim = 1
         sqr_dim = 2
@@ -73,13 +77,13 @@ class TVs:
         int_h = self._tve._mesh.h(facet_dim, int_facets)
         assert np.allclose(int_h, int_h[0])
        
-        stencil_y_row = np.full((2*nsqr,), 2*nsqr + 1)
-        stencil_y_col = np.zeros((2*nsqr,))
-        stencil_y_val = np.zeros((2*nsqr,))
+        stencil_y_row = np.full((2*ncells,), 2*ncells + 1)
+        stencil_y_col = np.zeros((2*ncells,))
+        stencil_y_val = np.zeros((2*ncells,))
 
-        stencil_x_row = np.full((2*nsqr,), 2*nsqr + 1)
-        stencil_x_col = np.zeros((2*nsqr,))
-        stencil_x_val = np.zeros((2*nsqr,))
+        stencil_x_row = np.full((2*ncells,), 2*ncells + 1)
+        stencil_x_col = np.zeros((2*ncells,))
+        stencil_x_val = np.zeros((2*ncells,))
 
         niy = 0
         nix = 0
@@ -126,11 +130,11 @@ class TVs:
 
         assert niy + nix == 2*num_int_facets
 
-        assert stencil_y_row[niy - 1] < nsqr
-        assert stencil_y_row[niy] == 2*nsqr + 1
+        assert stencil_y_row[niy - 1] < ncells
+        assert stencil_y_row[niy] == 2*ncells + 1
 
-        assert stencil_x_row[nix - 1] < nsqr
-        assert stencil_x_row[nix] == 2*nsqr + 1
+        assert stencil_x_row[nix - 1] < ncells
+        assert stencil_x_row[nix] == 2*ncells + 1
 
         if self._bnd:
             # all other entries are zero and we can just set scaling factor to
@@ -146,7 +150,7 @@ class TVs:
             iy = niy
             cx = 0
             ix = nix
-            for i in range(nsqr):
+            for i in range(ncells):
                 if stencil_y_row[cy] == i and stencil_y_row[cy + 1] == i:
                     cy += 2
                 else:
@@ -169,65 +173,79 @@ class TVs:
                     cx += 1
                     ix += 1
 
-            assert iy == 2*nsqr
-            assert ix == 2*nsqr
+            assert iy == 2*ncells
+            assert ix == 2*ncells
         
         stencil_y_csr = csr_matrix(
             (stencil_y_val, (stencil_y_row, stencil_y_col)),
-            shape=(nsqr, nsqr))
+            shape=(ncells, ncells))
         stencil_x_csr = csr_matrix(
             (stencil_x_val, (stencil_x_row, stencil_x_col)),
-            shape=(nsqr, nsqr))
+            shape=(ncells, ncells))
         stencil_csr = vstack((stencil_x_csr, stencil_y_csr))
 
         # the operator stencil_csr has the form
         # ( \partial_x^{CD}  \partial_y^{CD) )^T
         # and is thus a 2*nsqr-x-nsqr matrix.
-        return stencil_csr, int_h[0], nsqr
+        return stencil_csr, int_h[0], ncells
 
     @cached_property
     def centered_fd_stencil(self):
-        """@brief TODO: describe function.
+        """@brief Cached property for a centered finite difference stencil
+        created with self._create_centered_fd_stencil().
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return the centered finite difference stencil.
         """
         
         return self._create_centered_fd_stencil()
 
     def _huber(self, vec, epsilon):
-        """@brief TODO: describe function.
+        """@brief computes huber_\varepsilon(f), where
+        huber_\varepsilon is the Huber regularization of the absolute value with
+        smoothing parameter \varepsilon and f is a piecewise constant
+        function with values stored in vec. Computation is done elementwise.
 
-        @param self TODO.
-        @param vec TODO.
-        @param epsilon TODO.
-        @return TODO.
+        @param self Self.
+        @param vec 1D np.array of values for the function f.
+        @param epsilon smoothing parameter.
+        @return huber_\varepsilon(f).
         """
         
         rv, _ = self._hdh(vec, epsilon, True, False)
         return rv
 
     def _dhuber(self, vec, epsilon):
-        """@brief TODO: describe function.
+        """@brief Computes the derivative of \huber_\varepsilon(f) with respect
+        to f / vec, where huber_\varepsilon is the Huber regularization of the
+        absolute value with smoothing parameter \varepsilon and f is a piecewise
+        constant function with values stored in vec. Computation is done
+        elementwise.
 
-        @param self TODO.
-        @param vec TODO.
-        @param epsilon TODO.
-        @return TODO.
+        @param self Self.
+        @param vec 1D np.array of values for the function f.
+        @param epsilon smoothing parameter.
+        @return the derivative of \int_\Omega huber_\varepsilon(f)
+        with respect to f / vec.
         """
         
         _, rv = self._hdh(vec, epsilon, False, True)
         return rv
     
     def _hdh(self, vec, epsilon, compute_nom=True, compute_der=True):
-        """@brief TODO: describe function.
+        """@brief Computes huber_\varepsilon(f) and its derivative with respect
+        to f / vec, where huber_\varepsilon is the Huber regularization of the
+        absolute value with smoothing parameter \varepsilon and f is a piecewise
+        constant function with values stored in vec, depending on the flags
+        compute_nom and compute_der. Computation is done elementwise.
 
-        @param self TODO.
-        @param vec TODO.
-        @param epsilon TODO.
-        @param compute_nom TODO.
-        @param compute_der TODO.
-        @return TODO.
+        @param self Self.
+        @param vec np.array of values for the function f.
+        @param epsilon smoothing parameter.
+        @param compute_nom flag indicating whether to compute the nominal value.
+        @param compute_der flag indicating whether to compute the derivative.
+        @return Tuple of the nominal value and the derivative, None if
+        corresponding flag is False.
         """
         
         mask_1norm = np.abs(vec) > epsilon
@@ -248,35 +266,49 @@ class TVs:
         return h_vec, dh_diag
 
     def rsmooth(self, w_vec):
-        """@brief TODO: describe function.
+        """@brief Computes the smoothed regularizer
+        \int_\Omega huber_\varepsilon(\nabla_{FD} w), where \nabla_{FD} w is the
+        central finite difference approximation of the gradient of w stored
+        in w_vec and huber_\varepsilon is the Huber regularization of the
+        Euclidean norm with smoothing parameter \varepsilon.
 
-        @param self TODO.
-        @param w_vec TODO.
-        @return TODO.
+        @param self Self.
+        @param w_vec 1D np.array of values for the function w.
+        @return the smoothed regularizer.
         """
         
         r, _ = self.rdrsmooth(w_vec, True, False)
         return r
 
     def drsmooth(self, w_vec):
-        """@brief TODO: describe function.
+        """@brief Computes the derivative of the smoothed regularizer
+        \int_\Omega huber_\varepsilon(\nabla_{FD} w), where \nabla_{FD} w is the
+        central finite difference approximation of the gradient of w stored
+        in w_vec and huber_\varepsilon is the Huber regularization of the
+        Euclidean norm with smoothing parameter \varepsilon.
 
-        @param self TODO.
-        @param w_vec TODO.
-        @return TODO.
+        @param self Self.
+        @param w_vec 1D np.array of values for the function w.
+        @return the derivative of the smoothed regularizer.
         """
         
         _, dr = self.rdrsmooth(w_vec, False, True)
         return dr
     
     def rdrsmooth(self, w_vec, compute_nom=True, compute_der=True):
-        """@brief TODO: describe function.
-
-        @param self TODO.
-        @param w_vec TODO.
-        @param compute_nom TODO.
-        @param compute_der TODO.
-        @return TODO.
+        """@brief Computes nominal value and derivative of the smoothed
+        regularizer \int_\Omega huber_\varepsilon(\nabla_{FD} w), where
+        \nabla_{FD} w is the central finite difference approximation of the
+        gradient of w stored in w_vec and huber_\varepsilon is the Huber
+        regularization of the Euclidean norm with smoothing parameter
+        \varepsilon.
+        
+        @param self Self.
+        @param w_vec 1D np.array of values for the function w.
+        @param compute_nom Flag to compute the smoothed regularizer.
+        @param compute_der Flag to compute the derivative of the smoothed
+        regularizer.
+        @return Tuple of the smoothed regularizer and its derivative.
         """
         
         stencil_csr, h, nsqr = self.centered_fd_stencil
