@@ -8,13 +8,11 @@ import numpy as np
 from functools import cached_property
 from scipy.sparse.linalg import factorized
 
-# dolfinx-related imports
 import dolfinx.fem.petsc
 import ufl
 from dolfinx import mesh, fem
 from mpi4py import MPI
 
-# imports from this package
 import src.utility as utility
 
 class PDE:

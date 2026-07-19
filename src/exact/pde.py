@@ -33,8 +33,8 @@ class PDE:
         bound of the PDE domain along the y-axis.
         @param nx number of rectangular cells along the x-axis.
         @param ny number of rectangular cells along the y-axis.
-        @param nu Parameter to scale the Laplacian in the .
-        @param f_fun function that takes two real inputs to compute a real
+        @param nu Parameter to scale the Laplacian in the PDE.
+        @param f_fun Function that takes two real inputs to compute a real
         output that provides the values for the source term.
         @return nothing.
         """

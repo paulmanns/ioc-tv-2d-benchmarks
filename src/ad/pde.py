@@ -8,7 +8,6 @@ import numpy as np
 from functools import cached_property
 from scipy.sparse.linalg import factorized, spsolve
 
-# dolfinx-related imports
 import dolfinx.fem.petsc
 from dolfinx.fem import petsc
 import ufl
@@ -17,12 +16,14 @@ from dolfinx import mesh, fem
 from mpi4py import MPI
 from petsc4py import PETSc
 
-# imports from this package
 import src.utility as utility
 
 class PDE:
     """@brief PDE class for the example AD from Baraldi, Manns,
-    Moesezahl, and Severitt 2026. 
+    Moesezahl, and Severitt 2026. Advection-diffusion PDE with bilinear
+    term and Dirichlet boundary condition on three sides (homogeneous at left,
+    right and left and right part of bottom side and inflow in the center of the
+    bottom side) and free outflow on the top side.
     """
     
     def __init__(self, xlim, ylim, nx, ny, 
@@ -34,21 +35,30 @@ class PDE:
                  c12_fun=lambda x: np.cos(2.*np.pi*x[1]),
                  c2=2.
         ):
-        """@brief TODO: describe function.
+        """@brief Constructor of the PDE class.
 
-        @param self TODO.
-        @param xlim TODO.
-        @param ylim TODO.
-        @param nx TODO.
-        @param ny TODO.
-        @param nu TODO.
-        @param xlim_inflow TODO.
-        @param inflow_fun TODO.
-        @param f_fun TODO.
-        @param c11_fun TODO.
-        @param c12_fun TODO.
-        @param c2 TODO.
-        @return TODO.
+        @param self Self.
+        @param xlim 1D np.array with two entries containing lower and upper
+        bound of the PDE domain along the x-axis.
+        @param ylim 1D np.array with two entries containing lower and upper
+        bound of the PDE domain along the y-axis.
+        @param nx number of rectangular cells along the x-axis.
+        @param ny number of rectangular cells along the y-axis.
+        @param nu Parameter to scale the Laplacian in the PDE.
+        @param xlim_inflow 1D np.array with two entries containing lower and
+        upper bound of the inflow part along the bottom boundary
+        @param inflow_fun Function that takes a real input to compute a real
+        output that provides the values for the inflow Dirichlet boundary.
+        @param f_fun Function that takes two real inputs to compute a real
+        output that provides the values for the source term.
+        @param c11_fun Function that takes two real inputs to compute a real
+        output that provides the values for the first component of the
+        coefficient function c1.
+        @param c12_fun Function that takes two real inputs to compute a real
+        output that provides the values for the second component of the
+        coefficient function c1.
+        @param c2 Scalar coefficient.
+        @return Nothing.
         """
         
         self._xlim = xlim
@@ -68,10 +78,11 @@ class PDE:
         self._setup_solve()
 
     def _create_mesh_and_spaces(self):
-        """@brief TODO: describe function.
+        """@brief Creates finite-element mesh und function spaces for the
+        handling of state and control input.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return Nothing.
         """
         
         pt_bottom_left = np.array([self._xlim[0], self._ylim[0]])
@@ -97,10 +108,12 @@ class PDE:
    
 
     def _create_fem_model(self):
-        """@brief TODO: describe function.
+        """@brief Creates mass matrices for the inner products of two CG1
+        functions, one CG1 and one DG0 functions, one DG0 and one CG1 functions,
+        and two DG0 functions on the PDE mesh.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return Nothing.
         """
         
         u_cg1 = ufl.TrialFunction(self._CG1)
@@ -113,10 +126,11 @@ class PDE:
         self._MDG0CG1 = utility.assemble_csr(fem.form(u_cg1*v_dg0*ufl.dx))
 
     def _setup_boundary_condition(self):
-        """@brief TODO: describe function.
+        """@brief Setup auxiliary variables for Dirichlet boundary conditions
+        (homogeneous and inflow), in particular a lifting approach.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return Nothing.
         """
         
         ndof_CG1 = self._CG1.dofmap.index_map.size_global \
@@ -189,10 +203,10 @@ class PDE:
         self._bc_P = np.diag(diag)  
 
     def _setup_solve(self):
-        """@brief TODO: describe function.
+        """@brief Setup of auxiliary dolfinx variables for the PDE solve.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return Nothing.
         """
         
         self._w = fem.Function(self._DG0)
@@ -211,20 +225,24 @@ class PDE:
 
     @cached_property
     def _PbcMCG1CG1(self):
-        """@brief TODO: describe function.
+        """@brief Cached property of a modified mass matrix of an inner product
+        of two CG1 functions. The dofs corresponding to the Dirichlet
+        boundary condition are set to zero.
 
-        @param self TODO.
-        @return TODO.
-        """
+        @param self Self.
+        @return The modified mass matrix.
+        """        
         
         return self._bc_P @ self._MCG1CG1
 
     def A_bclifting_fac(self, w_vec):
-        """@brief TODO: describe function.
+        """@brief Left-hand side and factorization and right-hand side part of
+        the Dirichlet boundary condition lifting of the PDE.
 
-        @param self TODO.
-        @param w_vec TODO.
-        @return TODO.
+        @param self Self.
+        @param w_vec 1D np.array of values of control input DG0 function.
+        @return Tuple of assembled left-hand side (CSR), its factorization,
+        and right-hand side vector for the boundary condition lifting.
         """
         
         if self._A_bclifting_fac is None \
@@ -249,11 +267,11 @@ class PDE:
                self._A_bclifting_rhs_vec
 
     def solve(self, w_dg0_vec):
-        """@brief TODO: describe function.
+        """@brief Solves the PDE / BVP for a given control input.
 
-        @param self TODO.
-        @param w_dg0_vec TODO.
-        @return TODO.
+        @param self Self.
+        @param w_dg0_vec 1D np.array of values of control input DG0 function.
+        @return 1D np.array of values of CG1 function solving the PDE.
         """
         
         _, A_bc_fac, A_bc_rhs_vec = self.A_bclifting_fac(w_dg0_vec)
@@ -264,13 +282,15 @@ class PDE:
         return u_vec
 
     def solve_adjoint(self, w_dg0_vec, u_cg1_vec, djdu_cg1_vec):
-        """@brief TODO: describe function.
+        """@brief Solves the adjoint PDE / BVP for a given derivative of the
+        objective with respect to u and given control.
 
-        @param self TODO.
-        @param w_dg0_vec TODO.
-        @param u_cg1_vec TODO.
-        @param djdu_cg1_vec TODO.
-        @return TODO.
+        @param self Self.
+        @param w_dg0_vec 1D np.array of values of control input DG0 function.
+        @param u_cg1_vec 1D np.array of values of state CG1 function.
+        @param djdu_cg1_vec 1D np.array of values of the derivative of the
+        objective with respect to u as CG1 function.
+        @return 1D np.array of values of CG1 function solving the adjoint PDE.
         """
         
         A_bc, _, _ = self.A_bclifting_fac(w_dg0_vec)
