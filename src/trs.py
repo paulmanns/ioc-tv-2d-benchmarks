@@ -38,7 +38,7 @@ class TRS:
         """@brief Constructor for the trust-region subproblem solver.
 
         @param self Self.
-        @param c_vec 1D np.arrar of coefficients for the linear objective term.
+        @param c_vec 1D np.array of coefficients for the linear objective term.
         @param vol_vec 1D np.array of volumes for the grid cells.
         @param w_vec 1D np.array of values for the DG0 control function.
         @param Delta Trust-region radius.

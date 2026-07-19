@@ -42,8 +42,7 @@ class SLIP:
         Programming) algorithm class.
 
         @param self Self.
-        @param create_trs handle to factory method for the trust-region
-        subproblem solver.
+        @param create_trs handle to create the trust-region subproblem solver.
         @param f handle to the objective function.
         @param df handle to the gradient of the objective function.
         @param fdf handle to pair of objective function and its gradient.
@@ -121,7 +120,7 @@ class SLIP:
         """@brief Log the details of each iteration to the log file.
 
         @param self Self.
-        @param n Outer iteration number.
+        @param n Outer iteration index.
         @param objn Objective function value.
         @param ared Actual reduction.
         @param pred Predicted reduction.
@@ -157,7 +156,7 @@ class SLIP:
             )
 
     def optimize(self, w0_vec):
-        """@brief Execytes the SLIP (Sequential Linear Integer Programming)
+        """@brief Executes the SLIP (Sequential Linear Integer Programming)
         algorithm for given initial control guess with values stored in
         w0_vec.
 

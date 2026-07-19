@@ -1,6 +1,8 @@
-"""@brief TODO: module documentation.
-
+"""@brief Randomized-Patch-SLIP (Sequential Linear Integer Programming) 
+algorithm for solving integer optimization problems with total variation
+regularization with a trust-region algorithm.
 """
+
 
 from functools import cached_property
 import logging
@@ -9,7 +11,13 @@ from pathlib import Path
 
 
 class RandomPatchSLIP:
-    """@brief TODO: describe class.
+    """@brief Class for the Randomized Patch-SLIP (Sequential Linear Integer
+    Programming) algorithm for solving integer optimization problems with total
+    variation regularization with a trust-region algorithm.
+    The function space convergence theory can be found in the new preprint
+    of Baraldi, Manns, Moesezahl, and Severitt "Randomization and Performance
+    Improvement for Integer Optimal Control with Total Variation Regularization"
+    (2026).
     """
     
     def __init__(
@@ -36,31 +44,45 @@ class RandomPatchSLIP:
             dir_prefix=".",
             log_level=logging.INFO
         ):
-        """@brief TODO: describe function.
+        """@brief Constructor for the Randomized Patch-SLIP (Sequential Linear
+        Integer Programming) algorithm class.
 
-        @param self TODO.
-        @param create_trs TODO.
-        @param n_default_patches TODO.
-        @param default_dof_subsets TODO.
-        @param f TODO.
-        @param df TODO.
-        @param fdf TODO.
-        @param reg TODO.
-        @param save_w TODO.
-        @param norm TODO.
-        @param alpha TODO.
-        @param Delta_min TODO.
-        @param Delta_max TODO.
-        @param max_l1_differences TODO.
-        @param create_dof_subsets TODO.
-        @param sigma TODO.
-        @param sigma_upper TODO.
-        @param Delta0_scal TODO.
-        @param Delta_reset_scal TODO.
-        @param max_iter TODO.
-        @param dir_prefix TODO.
-        @param log_level TODO.
-        @return TODO.
+        @param self Self.
+        @param create_trs handle to create the trust-region subproblem solver.
+        @param n_default_patches number of patches if no function for patch
+        creation is given.
+        @param default_dof_subsets subsets of degrees of freedom of the DG0
+        control function that define the patches if no function for patch
+        creation is given.
+        @param f handle to the objective function.
+        @param df handle to the gradient of the objective function.
+        @param fdf handle to pair of objective function and its gradient.
+        @param reg handle to the regularization term.
+        @param save_w handle to the function for saving the solution to disk.
+        @param norm handle to the norm function.
+        @param alpha scaling parameter of the total variation regularization..
+        @param Delta_min Smallest allowed trust-region radius before determining
+        contraction. This can be set to the volume of the smallest cell of the
+        DG0 finite element mesh for the control due to the integrality
+        of the control function
+        @param Delta_max Largest possible trust-region radius. This can be set
+        to the volume of the domain times the the difference between maximum and
+        minimum possible control values.
+        @param max_l1_differences Maximum L1-norm differences of the control
+        function per grid cell between two consecutive iterations.
+        @param create_dof_subsets handle to the function for creating subsets of
+        degrees of freedom, which define the patches for the randomized patch
+        SLIP algorithm (resorting to default_dof_subsets if None).
+        @param sigma ratio of acceptance for the trust-region step.
+        @param sigma_upper unused.
+        @param Delta0_scal fraction of Delta_max that is used as the initial
+        trust-region radius.
+        @param Delta_reset_scal fraction of Delta_max that is used as the reset
+        trust-region radius.
+        @param max_iter maximum number of iterations.
+        @param dir_prefix directory prefix for logging.
+        @param log_level logging level.
+        @return nothing.
         """
         
         self._create_subsolver = create_trs
@@ -88,12 +110,12 @@ class RandomPatchSLIP:
         self._setup_logging(dir_prefix, log_level)
 
     def _setup_logging(self, log_dir_prefix, log_level):
-        """@brief TODO: describe function.
+        """@brief Setup logging for the RandPatch_SLIP algorithm.
 
-        @param self TODO.
-        @param log_dir_prefix TODO.
-        @param log_level TODO.
-        @return TODO.
+        @param self Self.
+        @param log_dir_prefix Path prefix for the log file.
+        @param log_level Logging level for the log file.
+        @return nothing.
         """
         
         path = Path.cwd() / log_dir_prefix
@@ -113,11 +135,12 @@ class RandomPatchSLIP:
         self._logger.propagate = False
 
     def log_headlines(self, n):
-            """@brief TODO: describe function.
+            """@brief Put intermediate headlines to logfile to get output that is
+            easier to read.
 
-            @param self TODO.
-            @param n TODO.
-            @return TODO.
+            @param self Self.
+            @param n Outer iteration index.
+            @return nothing.
             """
             
             self._logger.info("")
@@ -128,20 +151,20 @@ class RandomPatchSLIP:
 
     def log_iteration(self, n, objn, ared, pred, Delta, pid, code, 
                       fn, aregn, nrmdn):
-        """@brief TODO: describe function.
+        """@brief Log the details of each iteration to the log file.
 
-        @param self TODO.
-        @param n TODO.
-        @param objn TODO.
-        @param ared TODO.
-        @param pred TODO.
-        @param Delta TODO.
-        @param pid TODO.
-        @param code TODO.
-        @param fn TODO.
-        @param aregn TODO.
-        @param nrmdn TODO.
-        @return TODO.
+        @param self Self.
+        @param n Outer iteration index.
+        @param objn Objective function value.
+        @param ared Actual reduction.
+        @param pred Predicted reduction.
+        @param Delta Trust-region radius.
+        @param pid Patch ID.
+        @param code Step acceptance code.
+        @param fn Value of main part of objective.
+        @param aregn Value of scaled total variation regularization.
+        @param nrmdn Norm of step of control iterate.
+        @return nothing.
         """
         
         with np.errstate(divide='ignore', invalid='ignore'):        
@@ -157,14 +180,17 @@ class RandomPatchSLIP:
             )
 
     def create_subsolvers(self, c_vec, w_vec, Delta, n):
-        """@brief TODO: describe function.
+        """@brief Create the trust-region subsolvers for the patches using the
+        provided handles to create patches / determine the degrees of freedom
+        of the patches and to create the subsolver based on them. Resorts to
+        default patches if there is no handle for creating the patches given.
 
-        @param self TODO.
-        @param c_vec TODO.
-        @param w_vec TODO.
-        @param Delta TODO.
-        @param n TODO.
-        @return TODO.
+        @param self Self.
+        @param c_vec 1D np.array of coefficients for the linear objective term.
+        @param w_vec 1D np.array of values for the DG0 control function.
+        @param Delta Trust-region radius.
+        @param n Outer iteration index.
+        @return List of created trust-region subsolvers.
         """
         
         if self._create_dof_subsets is not None:
@@ -195,11 +221,12 @@ class RandomPatchSLIP:
         return subsolvers
 
     def optimize(self, w0_vec):
-        """@brief TODO: describe function.
+        """@brief Executes Randomized-Patch-SLIP for given initial control guess
+        with values stored in w0_vec.
 
-        @param self TODO.
-        @param w0_vec TODO.
-        @return TODO.
+        @param self Self.
+        @param w0_vec 1D np.array of values of initial control guess.
+        @return 1D np.array of values of final accepted control iterate.
         """
         
         self._save_w(w0_vec, "w_%04d" % 0)
