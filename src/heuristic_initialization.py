@@ -93,8 +93,8 @@ class HeuristicInitializer:
         initial control guess values in w0_vec.
         
         @param self Self.
-        @param w0_vec 1D np.array of values of initial control guess.
-        @return 1D np.array of values of final accepted control iterate.
+        @param w0_vec 1D np.array of values of initial control guess. Result
+        needs not be integer-valued.
         """
         
         assert w0_vec.ndim == 1
