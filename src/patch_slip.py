@@ -129,7 +129,7 @@ class WorkingSet:
         
         self._data = {(0, pid) for pid in range(npatches)}
 
-    def insert(self, k, pid):
+    def insert(self, generationk, pid):
         """@brief Inserts a pair of inner iteration k and patch-id pid into
         the working set.
 
@@ -178,8 +178,10 @@ class PatchSLIP:
     with total variation regularization with a trust-region algorithm on
     patches (subdomains of the control domain).
 
-    The function space convergence theory can be found in the new preprint
-    Baraldi, Robert, and Paul Manns. "Domain decomposition for integer optimal control with total variation regularization." SIAM Journal on Control and Optimization 63.6 (2025): 3825-3855.
+    The function space convergence theory can be found in the article
+    Baraldi, Robert, and Paul Manns. "Domain decomposition for integer
+    optimal control with total variation regularization." 
+    SIAM Journal on Control and Optimization 63.6 (2025): 3825-3855.
     """
     
     def __init__(
@@ -231,7 +233,7 @@ class PatchSLIP:
         to the volume of the domain times the the difference between maximum and
         minimum possible control values.
         @param max_l1_differences Maximum L1-norm differences of the control
-        function per grid cell between two consecutive iterations.
+        function per patch between two consecutive iterations.
         @param create_dof_subsets handle to the function for creating subsets of
         degrees of freedom, which define the patches for the randomized patch
         SLIP algorithm (resorting to default_dof_subsets if None).
@@ -295,7 +297,7 @@ class PatchSLIP:
             self._logger.addHandler(self._log_file_handler)            
         self._logger.setLevel(log_level)
         self._logger.propagate = False
-
+w_max_l1_differences
     def log_headlines(self, n):
             """@brief Put intermediate headlines to logfile to get output that is
             easier to read.

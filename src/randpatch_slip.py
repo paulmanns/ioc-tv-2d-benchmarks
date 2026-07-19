@@ -72,7 +72,7 @@ class RandomPatchSLIP:
         to the volume of the domain times the the difference between maximum and
         minimum possible control values.
         @param max_l1_differences Maximum L1-norm differences of the control
-        function per grid cell between two consecutive iterations.
+        function per patch between two consecutive iterations.
         @param create_dof_subsets handle to the function for creating subsets of
         degrees of freedom, which define the patches for the randomized patch
         SLIP algorithm (resorting to default_dof_subsets if None).

@@ -1,4 +1,5 @@
 """@brief Classes for creating patches for Patch-SLIP and Randomized-Patch-SLIP.
+Currently, only rectangular patches are implemented.
 """
 
 from functools import cached_property
@@ -12,7 +13,11 @@ import src.utility as utility
 
 
 class RectanglePatchHandler:   
-    """@brief TODO: describe class.
+    """@brief Class for creating rectangular patch layouts for Patch-SLIP and
+    Randomized-Patch-SLIP. Provides npx x npy rectangular patches with specified
+    overlap in x- and y-direction for a given dolfinx function space V. The
+    patches are stored as a matrix of subsets of the degrees of freedom
+    of V.
     """
     
     def __init__(self,
@@ -23,17 +28,18 @@ class RectanglePatchHandler:
                  overlapy, 
                  dir_prefix, 
                  log_level=logging.INFO):
-        """@brief TODO: describe function.
+        """@brief Constructor for the RectanglePatchHandler class.
 
-        @param self TODO.
-        @param V TODO.
-        @param npx TODO.
-        @param npy TODO.
-        @param overlapx TODO.
-        @param overlapy TODO.
-        @param dir_prefix TODO.
-        @param log_level TODO.
-        @return TODO.
+        @param self Self.
+        @param V dolfinx function space for creating / assigning
+        the dofs for the patches.
+        @param npx Number of patches in the x-direction.
+        @param npy Number of patches in the y-direction.
+        @param overlapx Overlap in the x-direction.
+        @param overlapy Overlap in the y-direction.
+        @param dir_prefix Directory prefix for logging.
+        @param log_level Logging level.
+        @return nothing.
         """
         
         self._V = V
@@ -52,12 +58,12 @@ class RectanglePatchHandler:
         self._setup_logging(dir_prefix, log_level)        
 
     def _setup_logging(self, log_dir_prefix, log_level):
-        """@brief TODO: describe function.
+        """@brief Sets up logging for the RectanglePatchHandler class.
 
-        @param self TODO.
-        @param log_dir_prefix TODO.
-        @param log_level TODO.
-        @return TODO.
+        @param self Self.
+        @param log_dir_prefix Path prefix for the log file.
+        @param log_level Logging level for the log file.
+        @return nothing.
         """
         
         path = Path.cwd() / log_dir_prefix
@@ -77,14 +83,13 @@ class RectanglePatchHandler:
         self._logger.propagate = False
 
     def _create_dof_subset_mat(self):
-        # this implementation differs from the patch generation in
-        # Baraldi & Manns 2025, Domain decomposition for integer optimal control
-        # with total variation regularization.
+        """@brief Creates a matrix of dof subsets for the rectangular patches.
+        This implementation differs from the patch generation used for the
+        computational experiments in Baraldi and Manns 2025 in which the overlap
+        is created.
 
-        """@brief TODO: describe function.
-
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return list of list of 1D np.array of dof subsets.
         """
         
         assert self._npx == 1 or (0 < self._overlapx and self._overlapx < 1)
@@ -113,32 +118,34 @@ class RectanglePatchHandler:
     
     @cached_property
     def dof_subset_mat(self):
-        """@brief TODO: describe function.
+        """@brief Cached property for the matrix of dof subsets for the
+        rectangular patches.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return list of list of 1D np.array of dof subsets.
         """
         
         return self._create_dof_subset_mat()
     
     @cached_property
     def npatches(self):
-        """@brief TODO: describe function.
+        """@brief Cached property for the number of patches.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return The number of patches.
         """
         
         return self._npx * self._npy
 
     def w_max_l1_differences(self, wlim, w_cell_volumes):
-        # This method only works for DG0 ansatz functions.
-        """@brief TODO: describe function.
+        """@brief s Maximum L1-norm differences of the control
+        function per grid cell between two consecutive iterations.
+        This method currently only supports  for DG0 ansatz functions.
 
-        @param self TODO.
-        @param wlim TODO.
-        @param w_cell_volumes TODO.
-        @return TODO.
+        @param self Self.
+        @param wlim 1D np.array with two entries of control function value limits.
+        @param w_cell_volumes 1D np.array of cell volumes.
+        @return np.array of maximum L1-norm differences for each patch.
         """
         
         w_max_l1_differences_ = np.zeros((self._npx, self._npy))
