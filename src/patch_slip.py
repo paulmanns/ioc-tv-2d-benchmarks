@@ -1,5 +1,6 @@
-"""@brief TODO: module documentation.
-
+"""@brief SLIP (Sequential Linear Integer Programming) algorithm for solving
+integer optimization problems with total variation regularization with a
+trust-region algorithm on patches.
 """
 
 import logging
@@ -8,153 +9,177 @@ from pathlib import Path
 
 
 class AdmissibleSet:
-    """@brief TODO: describe class.
+    """@brief Admissible set of patches for the Patch-SLIP algorithm; see
+    Baraldi and Manns 2025. It is a container for a dictionary that maps a pair
+    of inner iteration k and patch-id pid to actual reduction, predicted
+    reduction and the corresponding step of the control iterate
+    that were achieved for (k, pid).
     """
     
     def __init__(self):
-        """@brief TODO: describe function.
+        """@brief Initializes the admissible set as empty.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return nothing.
         """
         
         self._data = dict()
 
     def insert(self, k, pid, ared, pred, d):
-        """@brief TODO: describe function.
+        """@brief Inserts a pair of inner iteration k and patch-id pid
+         as key into the admissible set. The corresponding values are the actual reduction, predicted reduction,
 
-        @param self TODO.
-        @param k TODO.
-        @param pid TODO.
-        @param ared TODO.
-        @param pred TODO.
-        @param d TODO.
-        @return TODO.
+        @param self Self.
+        @param k Inner iteration.
+        @param pid Patch-id.
+        @param ared Actual reduction.
+        @param pred Predicted reduction.
+        @param d 1D np.array of values of orresponding step of the control
+        iterate.
+        @return nothing.
         """
         
         assert (k, pid) not in self._data
         self._data[(k, pid)] = (ared, pred, d)
 
     def remove(self, k, pid):
-        """@brief TODO: describe function.
+        """@brief Removes the entry for a pair of inner iteration k and
+        patch-id pid from the admissible set.
 
-        @param self TODO.
-        @param k TODO.
-        @param pid TODO.
-        @return TODO.
+        @param self Self.
+        @param k Inner iteration.
+        @param pid Patch-id.
+        @return nothing.
         """
         
         self._data.pop((k, pid))
 
     def ared(self, k, pid):
-        """@brief TODO: describe function.
+        """@brief Retrieves the actual reduction for a pair of inner iteration
+        k and patch-id pid.
 
-        @param self TODO.
-        @param k TODO.
-        @param pid TODO.
-        @return TODO.
+        @param self Self.
+        @param k Inner iteration.
+        @param pid Patch-id.
+        @return Actual reduction.
         """
         
         return self._data[(k, pid)][0]
 
     def pred(self, k, pid):
-        """@brief TODO: describe function.
+        """@brief Retrieves the predicted reduction for a pair of inner iteration
+        k and patch-id pid.
 
-        @param self TODO.
-        @param k TODO.
-        @param pid TODO.
-        @return TODO.
+        @param self Self.
+        @param k Inner iteration.
+        @param pid Patch-id.
+        @return Predicted reduction.
         """
         
         return self._data[(k, pid)][1]
         
     def d(self, k, pid):
-        """@brief TODO: describe function.
+        """@brief Retrieves the values of the corresponding step of the control
+        iterate for a pair of inner iteration k and patch-id pid.
 
-        @param self TODO.
-        @param k TODO.
-        @param pid TODO.
-        @return TODO.
+        @param self Self.
+        @param k Inner iteration.
+        @param pid Patch-id.
+        @return 1D np.array of values of the corresponding step of the control
+        iterate.
         """
         
         return self._data[(k, pid)][2]
 
     def argmax_ared(self):
-        """@brief TODO: describe function.
+        """@brief Returns the pair of inner iteration k and patch-id pid
+        for which the actual reduction is maximal within the admissible set.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return Pair of maximizing inner iteration k and patch-id pid.
         """
         
         return max(self._data, key=lambda k: self._data.get(k)[0])
     
     def empty(self):
-        """@brief TODO: describe function.
+        """@brief Checks if the admissible set is empty.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return True if the admissible set is empty, False otherwise.
         """
         
         return len(self._data) == 0
 
 
 class WorkingSet:
-    """@brief TODO: describe class.
+    """@brief Working set of patches for the Patch-SLIP algorithm; see
+    Baraldi and Manns 2025. Contains a set of pairs of inner iteration k
+    and patch-id pid, for which the subproblems have to be solved within
+    the current outer iteration of the Patch-SLIP algorithm.
     """
     
     def __init__(self, npatches):
-        """@brief TODO: describe function.
+        """@brief Initializes the working set with inner iteration 0
+        and the patch-id for all patches.
 
-        @param self TODO.
-        @param npatches TODO.
-        @return TODO.
+        @param self Self.
+        @param npatches Number of patches.
+        @return nothing.
         """
         
         self._data = {(0, pid) for pid in range(npatches)}
 
     def insert(self, k, pid):
-        """@brief TODO: describe function.
+        """@brief Inserts a pair of inner iteration k and patch-id pid into
+        the working set.
 
-        @param self TODO.
-        @param k TODO.
-        @param pid TODO.
-        @return TODO.
+        @param self Self.
+        @param k Inner iteration.
+        @param pid Patch-id.
+        @return nothing.
         """
         
         self._data.add((k, pid))
 
     def remove(self, k, pid):
-        """@brief TODO: describe function.
+        """@brief Removes a pair of inner iteration k and patch-id from
+        the working set.
 
-        @param self TODO.
-        @param k TODO.
-        @param pid TODO.
-        @return TODO.
+        @param self Self.
+        @param k Inner iteration.
+        @param pid Patch-id.
+        @return nothing.
         """
         
         self._data.remove((k, pid))
 
     def empty(self):
-        """@brief TODO: describe function.
+        """@brief Checks if the working set is empty.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return True if the working set is empty, False otherwise.
         """
         
         return len(self._data) == 0
 
     def get_undiscarded_patches(self):
-        """@brief TODO: describe function.
+        """@brief Returns the patch-ids of the patches that are currently in
+        the working set.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return Set of patch-ids.
         """
         
         return set([pid for (k, pid) in self._data])
     
 
 class PatchSLIP:
-    """@brief TODO: describe class.
+    """@brief Class for Patch-SLIP for solving integer optimization problems
+    with total variation regularization with a trust-region algorithm on
+    patches (subdomains of the control domain).
+
+    The function space convergence theory can be found in the new preprint
+    Baraldi, Robert, and Paul Manns. "Domain decomposition for integer optimal control with total variation regularization." SIAM Journal on Control and Optimization 63.6 (2025): 3825-3855.
     """
     
     def __init__(
@@ -181,31 +206,45 @@ class PatchSLIP:
             dir_prefix=".",
             log_level=logging.INFO
         ):
-        """@brief TODO: describe function.
+        """@brief Constructor for the Patch-SLIP (Sequential Linear
+        Integer Programming) algorithm class.
 
-        @param self TODO.
-        @param create_trs TODO.
-        @param n_default_patches TODO.
-        @param default_dof_subsets TODO.
-        @param f TODO.
-        @param df TODO.
-        @param fdf TODO.
-        @param reg TODO.
-        @param save_w TODO.
-        @param norm TODO.
-        @param alpha TODO.
-        @param Delta_min TODO.
-        @param Delta_max TODO.
-        @param max_l1_differences TODO.
-        @param create_dof_subsets TODO.
-        @param sigma TODO.
-        @param sigma_upper TODO.
-        @param Delta0_scal TODO.
-        @param Delta_reset_scal TODO.
-        @param max_iter TODO.
-        @param dir_prefix TODO.
-        @param log_level TODO.
-        @return TODO.
+        @param self Self.
+        @param create_trs handle to create the trust-region subproblem solver.
+        @param n_default_patches number of patches if no function for patch
+        creation is given.
+        @param default_dof_subsets subsets of degrees of freedom of the DG0
+        control function that define the patches if no function for patch
+        creation is given.
+        @param f handle to the objective function.
+        @param df handle to the gradient of the objective function.
+        @param fdf handle to pair of objective function and its gradient.
+        @param reg handle to the regularization term.
+        @param save_w handle to the function for saving the solution to disk.
+        @param norm handle to the norm function.
+        @param alpha scaling parameter of the total variation regularization..
+        @param Delta_min Smallest allowed trust-region radius before determining
+        contraction. This can be set to the volume of the smallest cell of the
+        DG0 finite element mesh for the control due to the integrality
+        of the control function
+        @param Delta_max Largest possible trust-region radius. This can be set
+        to the volume of the domain times the the difference between maximum and
+        minimum possible control values.
+        @param max_l1_differences Maximum L1-norm differences of the control
+        function per grid cell between two consecutive iterations.
+        @param create_dof_subsets handle to the function for creating subsets of
+        degrees of freedom, which define the patches for the randomized patch
+        SLIP algorithm (resorting to default_dof_subsets if None).
+        @param sigma ratio of acceptance for the trust-region step.
+        @param sigma_upper unused.
+        @param Delta0_scal fraction of Delta_max that is used as the initial
+        trust-region radius.
+        @param Delta_reset_scal fraction of Delta_max that is used as the reset
+        trust-region radius.
+        @param max_iter maximum number of iterations.
+        @param dir_prefix directory prefix for logging.
+        @param log_level logging level.
+        @return nothing.
         """
         
         self._create_subsolver = create_trs
@@ -232,12 +271,12 @@ class PatchSLIP:
         self._setup_logging(dir_prefix, log_level)
 
     def _setup_logging(self, log_dir_prefix, log_level):
-        """@brief TODO: describe function.
+        """@brief Setup logging for the RandPatch_SLIP algorithm.
 
-        @param self TODO.
-        @param log_dir_prefix TODO.
-        @param log_level TODO.
-        @return TODO.
+        @param self Self.
+        @param log_dir_prefix Path prefix for the log file.
+        @param log_level Logging level for the log file.
+        @return nothing.
         """
         
         path = Path.cwd() / log_dir_prefix
@@ -258,11 +297,12 @@ class PatchSLIP:
         self._logger.propagate = False
 
     def log_headlines(self, n):
-            """@brief TODO: describe function.
+            """@brief Put intermediate headlines to logfile to get output that is
+            easier to read.
 
-            @param self TODO.
-            @param n TODO.
-            @return TODO.
+            @param self Self.
+            @param n Outer iteration index.
+            @return nothing.
             """
             
             self._logger.info("")
@@ -273,20 +313,20 @@ class PatchSLIP:
 
     def log_iteration(self, n, objn, ared, pred, Delta, pid, code, 
                       fn, aregn, nrmdn):
-        """@brief TODO: describe function.
+        """@brief Log the details of each iteration to the log file.
 
-        @param self TODO.
-        @param n TODO.
-        @param objn TODO.
-        @param ared TODO.
-        @param pred TODO.
-        @param Delta TODO.
-        @param pid TODO.
-        @param code TODO.
-        @param fn TODO.
-        @param aregn TODO.
-        @param nrmdn TODO.
-        @return TODO.
+        @param self Self.
+        @param n Outer iteration index.
+        @param objn Objective function value.
+        @param ared Actual reduction.
+        @param pred Predicted reduction.
+        @param Delta Trust-region radius.
+        @param pid Patch ID.
+        @param code Step acceptance code.
+        @param fn Value of main part of objective.
+        @param aregn Value of scaled total variation regularization.
+        @param nrmdn Norm of step of control iterate.
+        @return nothing.
         """
         
         with np.errstate(divide='ignore', invalid='ignore'):        
@@ -302,14 +342,17 @@ class PatchSLIP:
             )
 
     def create_subsolvers(self, c_vec, w_vec, Delta, n):
-        """@brief TODO: describe function.
+        """@brief Create the trust-region subsolvers for the patches using the
+        provided handles to create patches / determine the degrees of freedom
+        of the patches and to create the subsolver based on them. Resorts to
+        default patches if there is no handle for creating the patches given.
 
-        @param self TODO.
-        @param c_vec TODO.
-        @param w_vec TODO.
-        @param Delta TODO.
-        @param n TODO.
-        @return TODO.
+        @param self Self.
+        @param c_vec 1D np.array of coefficients for the linear objective term.
+        @param w_vec 1D np.array of values for the DG0 control function.
+        @param Delta Trust-region radius.
+        @param n Outer iteration index.
+        @return List of created trust-region subsolvers.
         """
         
         if self._create_dof_subsets is not None:
@@ -340,11 +383,12 @@ class PatchSLIP:
         return subsolvers
 
     def optimize(self, w0_vec):
-        """@brief TODO: describe function.
+        """@brief Executes Patch-SLIP for given initial control guess
+        with values stored in w0_vec.
 
-        @param self TODO.
-        @param w0_vec TODO.
-        @return TODO.
+        @param self Self.
+        @param w0_vec 1D np.array of values of initial control guess.
+        @return 1D np.array of values of final accepted control iterate.
         """
         
         self._save_w(w0_vec, "w_%04d" % 0)
@@ -483,15 +527,17 @@ class PatchSLIP:
         return wn_vec
     
     def combine_update(self, d_vec, dtrial_vec):
-        # TODO: one superfluous copy involved -> can be optimized
-        """@brief TODO: describe function.
+        """@brief Combines two updates / steps of the control iterate into one.
 
-        @param self TODO.
-        @param d_vec TODO.
-        @param dtrial_vec TODO.
-        @return TODO.
+        @param self Self.
+        @param d_vec 1D np.array of first control step.
+        @param dtrial_vec 1D np.array of second control step.
+        @return 1D np.array of combined control step.
         """
         
+        # One superfluous copy involved that is difficult to avoid
+        # in python -> may be optimized.
+
         d_zero = d_vec == 0.       
         dboth_pos = (d_vec > 0.) & (dtrial_vec > 0.)
         dboth_neg = (d_vec < 0.) & (dtrial_vec < 0.)

@@ -1,6 +1,7 @@
 """@brief Randomized-Patch-SLIP (Sequential Linear Integer Programming) 
 algorithm for solving integer optimization problems with total variation
-regularization with a trust-region algorithm.
+regularization with a trust-region algorithm on patches with random patch
+selection.
 """
 
 
@@ -11,13 +12,15 @@ from pathlib import Path
 
 
 class RandomPatchSLIP:
-    """@brief Class for the Randomized Patch-SLIP (Sequential Linear Integer
-    Programming) algorithm for solving integer optimization problems with total
-    variation regularization with a trust-region algorithm.
+    """@brief Class for Randomized-Patch-SLIP for solving integer optimization
+    problems with total variation regularization with a trust-region algorithm
+    on patches with random patch selection.
+    
     The function space convergence theory can be found in the new preprint
     of Baraldi, Manns, Moesezahl, and Severitt "Randomization and Performance
     Improvement for Integer Optimal Control with Total Variation Regularization"
-    (2026).
+    (2026). The patch selection likelihood is currently proportional to the
+    number of dofs per patch.
     """
     
     def __init__(
@@ -344,14 +347,16 @@ class RandomPatchSLIP:
         return wn_vec
     
     def combine_update(self, d_vec, dtrial_vec):
-        # TODO: one superfluous copy involved -> can be optimized
-        """@brief TODO: describe function.
+        """@brief Combines two updates / steps of the control iterate into one.
 
-        @param self TODO.
-        @param d_vec TODO.
-        @param dtrial_vec TODO.
-        @return TODO.
+        @param self Self.
+        @param d_vec 1D np.array of first control step.
+        @param dtrial_vec 1D np.array of second control step.
+        @return 1D np.array of combined control step.
         """
+        
+        # One superfluous copy involved that is difficult to avoid
+        # in python -> may be optimized.
         
         d_zero = d_vec == 0.       
         dboth_pos = (d_vec > 0.) & (dtrial_vec > 0.)

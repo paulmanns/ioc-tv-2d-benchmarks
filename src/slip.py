@@ -12,6 +12,7 @@ class SLIP:
     """@brief Class for the SLIP (Sequential Linear Integer Programming)
     algorithm for solving integer optimization problems with total variation
     regularization with a trust-region algorithm.
+    
     The function space convergence theory can be found in
     Manns, Paul, and Annika Schiemann. "On integer optimal control with total
     variation regularization on multidimensional domains." SIAM Journal on Control
@@ -156,9 +157,8 @@ class SLIP:
             )
 
     def optimize(self, w0_vec):
-        """@brief Executes the SLIP (Sequential Linear Integer Programming)
-        algorithm for given initial control guess with values stored in
-        w0_vec.
+        """@brief Executes SLIP for given initial control guess with values
+        stored in w0_vec.
 
         @param self Self.
         @param w0_vec 1D np.array of values of initial control guess.
