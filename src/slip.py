@@ -1,9 +1,6 @@
 """@brief SLIP (Sequential Linear Integer Programming) algorithm for solving
 integer optimization problems with total variation regularization with a
-trust-region approach. The function space convergence theory can be found in
-Manns, Paul, and Annika Schiemann. "On integer optimal control with total
-variation regularization on multidimensional domains." SIAM Journal on Control
-and Optimization 61.6 (2023): 3415-3441.
+trust-region algorithm.
 """
 
 import logging
@@ -12,7 +9,13 @@ from pathlib import Path
 
 
 class SLIP:
-    """@brief TODO: describe class.
+    """@brief Class for the SLIP (Sequential Linear Integer Programming)
+    algorithm for solving integer optimization problems with total variation
+    regularization with a trust-region algorithm.
+    The function space convergence theory can be found in
+    Manns, Paul, and Annika Schiemann. "On integer optimal control with total
+    variation regularization on multidimensional domains." SIAM Journal on Control
+    and Optimization 61.6 (2023): 3415-3441.
     """
     
     def __init__(
@@ -35,28 +38,37 @@ class SLIP:
             dir_prefix=".",
             log_level=logging.INFO
         ):
+        """@brief Constructor for the SLIP (Sequential Linear Integer
+        Programming) algorithm class.
 
-        """@brief TODO: describe function.
-
-        @param self TODO.
-        @param create_trs TODO.
-        @param f TODO.
-        @param df TODO.
-        @param fdf TODO.
-        @param reg TODO.
-        @param save_w TODO.
-        @param norm TODO.
-        @param alpha TODO.
-        @param Delta_min TODO.
-        @param Delta_max TODO.
-        @param sigma TODO.
-        @param sigma_upper TODO.
-        @param Delta0_scal TODO.
-        @param Delta_reset_scal TODO.
-        @param max_iter TODO.
-        @param dir_prefix TODO.
-        @param log_level TODO.
-        @return TODO.
+        @param self Self.
+        @param create_trs handle to factory method for the trust-region
+        subproblem solver.
+        @param f handle to the objective function.
+        @param df handle to the gradient of the objective function.
+        @param fdf handle to pair of objective function and its gradient.
+        @param reg handle to the regularization term.
+        @param save_w handle to the function for saving the solution to disk.
+        @param norm handle to the norm function.
+        @param alpha scaling parameter of the total variation regularization.
+        @param Delta_min Smallest allowed trust-region radius before determining
+        contraction. This can be set to the volume of the smallest cell of the
+        DG0 finite element mesh for the control due to the integrality
+        of the control function
+        @param Delta_max Largest possible trust-region radius. This can be set
+        to the volume of the domain times the the difference between maximum and
+        minimum possible control values.
+        @param sigma ratio of acceptance for the trust-region step.
+        @param sigma_upper ratio of increase of the trust-region radius for
+        the trust-region step (unless the step is below the reset threshold).
+        @param Delta0_scal fraction of Delta_max that is used as the initial
+        trust-region radius.
+        @param Delta_reset_scal fraction of Delta_max that is used as the reset
+        trust-region radius.
+        @param max_iter maximum number of iterations.
+        @param dir_prefix directory prefix for logging.
+        @param log_level logging level.
+        @return nothing.
         """
         
         self._create_subsolver = create_trs
@@ -79,12 +91,12 @@ class SLIP:
         self._setup_logging(dir_prefix, log_level)
 
     def _setup_logging(self, log_dir_prefix, log_level):
-        """@brief TODO: describe function.
+        """@brief Setup logging for the SLIP algorithm.
 
-        @param self TODO.
-        @param log_dir_prefix TODO.
-        @param log_level TODO.
-        @return TODO.
+        @param self Self.
+        @param log_dir_prefix Path prefix for the log file.
+        @param log_level Logging level for the log file.
+        @return nothing.
         """
         
         path = Path.cwd() / log_dir_prefix
@@ -106,19 +118,19 @@ class SLIP:
 
     def log_iteration(self, n, objn, ared, pred, Delta, accept=False,
                       fn=np.nan, aregn=np.nan, nrmdn=np.nan):
-        """@brief TODO: describe function.
+        """@brief Log the details of each iteration to the log file.
 
-        @param self TODO.
-        @param n TODO.
-        @param objn TODO.
-        @param ared TODO.
-        @param pred TODO.
-        @param Delta TODO.
-        @param accept TODO.
-        @param fn TODO.
-        @param aregn TODO.
-        @param nrmdn TODO.
-        @return TODO.
+        @param self Self.
+        @param n Outer iteration number.
+        @param objn Objective function value.
+        @param ared Actual reduction.
+        @param pred Predicted reduction.
+        @param Delta Trust-region radius.
+        @param accept Whether the step was accepted.
+        @param fn value of main part of objective.
+        @param aregn value of scaled total variation regularization.
+        @param nrmdn norm of step of control iterate.
+        @return nothing.
         """
         
         if n % 10 == 0:
@@ -145,11 +157,13 @@ class SLIP:
             )
 
     def optimize(self, w0_vec):
-        """@brief TODO: describe function.
+        """@brief Execytes the SLIP (Sequential Linear Integer Programming)
+        algorithm for given initial control guess with values stored in
+        w0_vec.
 
-        @param self TODO.
-        @param w0_vec TODO.
-        @return TODO.
+        @param self Self.
+        @param w0_vec 1D np.array of values of initial control guess.
+        @return 1D np.array of values of final accepted control iterate.
         """
         
         self._save_w(w0_vec, "w_%04d" % 0)

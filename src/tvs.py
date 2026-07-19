@@ -24,6 +24,10 @@ class TVs:
     convergence of a central-difference discretization of Rudin–Osher–Fatemi
     model for image denoising. Proceedings of Scale Space and Variational
     Methods in Computer Vision (SSVM) 2009, Norway.
+
+    Currently, square cells are assumed; see the assertion in
+    _create_centered_fd_stencil. This may be adjusted in the future if
+    needed. 
     """
     
     def __init__(self, 
@@ -58,11 +62,11 @@ class TVs:
         the number of cells.
         """
         
-        dof_ctrs = self._tve._DG0.tabulate_dof_coordinates()[:,:2]
-        ncells = dof_ctrs.shape[0]
+        dof_cells = self._tve._DG0.tabulate_dof_coordinates()[:,:2]
+        ncells = dof_cells.shape[0]
 
         facet_dim = 1
-        sqr_dim = 2
+        cell_dim = 2
 
         facets = mesh.locate_entities(
             self._tve._mesh, facet_dim, lambda x: np.full((x.shape[1],), True)
@@ -89,29 +93,29 @@ class TVs:
         nix = 0
 
         for i, f in enumerate(int_facets):
-            sqr_dofs = fem.locate_dofs_topological(
+            cell_dofs = fem.locate_dofs_topological(
                 self._tve._DG0,
-                sqr_dim,
+                cell_dim,
                 np.array(self._tve._f2r.links(f).tolist())
             )
             
             # dy of stencil
-            if np.isclose(dof_ctrs[sqr_dofs[0],0], dof_ctrs[sqr_dofs[1],0]):
-                stencil_y_row[niy] = sqr_dofs[0]
-                stencil_y_col[niy] = sqr_dofs[1]
-                stencil_y_val[niy] = 1. - 2. * (dof_ctrs[sqr_dofs[0],1] > dof_ctrs[sqr_dofs[1],1])
-                stencil_y_row[niy + 1] = sqr_dofs[1]
-                stencil_y_col[niy + 1] = sqr_dofs[0]
+            if np.isclose(dof_cells[cell_dofs[0],0], dof_cells[cell_dofs[1],0]):
+                stencil_y_row[niy] = cell_dofs[0]
+                stencil_y_col[niy] = cell_dofs[1]
+                stencil_y_val[niy] = 1. - 2. * (dof_cells[cell_dofs[0],1] > dof_cells[cell_dofs[1],1])
+                stencil_y_row[niy + 1] = cell_dofs[1]
+                stencil_y_col[niy + 1] = cell_dofs[0]
                 stencil_y_val[niy + 1] = -stencil_y_val[niy]
                 niy += 2
 
             # dx of stencil
-            if np.isclose(dof_ctrs[sqr_dofs[0],1], dof_ctrs[sqr_dofs[1],1]):
-                stencil_x_row[nix] = sqr_dofs[0]
-                stencil_x_col[nix] = sqr_dofs[1]
-                stencil_x_val[nix] = 1. - 2. * (dof_ctrs[sqr_dofs[0],0] > dof_ctrs[sqr_dofs[1],0])
-                stencil_x_row[nix + 1] = sqr_dofs[1]
-                stencil_x_col[nix + 1] = sqr_dofs[0]
+            if np.isclose(dof_cells[cell_dofs[0],1], dof_cells[cell_dofs[1],1]):
+                stencil_x_row[nix] = cell_dofs[0]
+                stencil_x_col[nix] = cell_dofs[1]
+                stencil_x_val[nix] = 1. - 2. * (dof_cells[cell_dofs[0],0] > dof_cells[cell_dofs[1],0])
+                stencil_x_row[nix + 1] = cell_dofs[1]
+                stencil_x_col[nix + 1] = cell_dofs[0]
                 stencil_x_val[nix + 1] = -stencil_x_val[nix]
                 nix += 2
 
@@ -186,7 +190,7 @@ class TVs:
 
         # the operator stencil_csr has the form
         # ( \partial_x^{CD}  \partial_y^{CD) )^T
-        # and is thus a 2*nsqr-x-nsqr matrix.
+        # and is thus a 2*ncells-x-ncells matrix.
         return stencil_csr, int_h[0], ncells
 
     @cached_property
@@ -311,15 +315,15 @@ class TVs:
         @return Tuple of the smoothed regularizer and its derivative.
         """
         
-        stencil_csr, h, nsqr = self.centered_fd_stencil
-        assert nsqr == w_vec.size and nsqr == w_vec.shape[0]
-        norm_of_grad_per_sqr = np.sqrt(np.reshape(
-            (stencil_csr @ w_vec)**2, (nsqr, 2), 'F'
+        stencil_csr, h, ncells = self.centered_fd_stencil
+        assert ncells == w_vec.size and ncells == w_vec.shape[0]
+        norm_of_grad_per_cell = np.sqrt(np.reshape(
+            (stencil_csr @ w_vec)**2, (ncells, 2), 'F'
         ).sum(axis=1))
-        assert nsqr == norm_of_grad_per_sqr.size and nsqr == norm_of_grad_per_sqr.shape[0]
+        assert ncells == norm_of_grad_per_cell.size and ncells == norm_of_grad_per_cell.shape[0]
 
         Dx = stencil_csr @ w_vec
-        D1x2_plus_D2x2 = np.reshape(Dx**2, (nsqr, 2), 'F').sum(axis=1)
+        D1x2_plus_D2x2 = np.reshape(Dx**2, (ncells, 2), 'F').sum(axis=1)
         nrm_Dx1_Dx2 = np.sqrt(D1x2_plus_D2x2)
         h_vec, dh_diag = self._hdh(
             nrm_Dx1_Dx2, self._epsilon, compute_nom, compute_der
@@ -332,9 +336,9 @@ class TVs:
             stencil_csr
             dr = h * stencil_csr.T \
                 @ diags([2. * Dx], [0]) \
-                @ vstack((eye(nsqr), eye(nsqr))) \
+                @ vstack((eye(ncells), eye(ncells))) \
                 @ diags([(2. * nrm_Dx1_Dx2)**-1 * dh_diag], [0]) \
-                @ np.ones((nsqr,))
+                @ np.ones((ncells,))
         return r, dr
 
         
