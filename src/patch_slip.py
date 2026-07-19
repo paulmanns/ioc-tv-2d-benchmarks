@@ -129,7 +129,7 @@ class WorkingSet:
         
         self._data = {(0, pid) for pid in range(npatches)}
 
-    def insert(self, generationk, pid):
+    def insert(self, k, pid):
         """@brief Inserts a pair of inner iteration k and patch-id pid into
         the working set.
 
@@ -297,7 +297,7 @@ class PatchSLIP:
             self._logger.addHandler(self._log_file_handler)            
         self._logger.setLevel(log_level)
         self._logger.propagate = False
-w_max_l1_differences
+
     def log_headlines(self, n):
             """@brief Put intermediate headlines to logfile to get output that is
             easier to read.
