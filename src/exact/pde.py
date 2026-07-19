@@ -36,7 +36,7 @@ class PDE:
         @param nu Parameter to scale the Laplacian in the PDE.
         @param f_fun Function that takes two real inputs to compute a real
         output that provides the values for the source term.
-        @return nothing.
+        @return Nothing.
         """
         
         self._xlim = xlim
@@ -75,7 +75,7 @@ class PDE:
 
     def _create_fem_model(self):
         """@brief Creates mass matrices for the inner products of two CG1
-        functions, one CG1 and one DG0 functions, and two DG0 functions on the
+        functions, one CG1 and one DG0 function, and two DG0 functions on the
         PDE mesh.
 
         @param self Self.

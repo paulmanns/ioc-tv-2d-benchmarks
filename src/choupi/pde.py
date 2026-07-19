@@ -17,19 +17,23 @@ import src.utility as utility
 
 class PDE:
     """@brief PDE class for the example Choupi from Baraldi, Manns,
-    Moesezahl, and Severitt 2026.
+    Moesezahl, and Severitt 2026. Elliptic PDE with scaled Laplacian 
+    identity on the left-hand side, control input on the right-hand side,
+    and homogeneous Neumann boundary conditions.
     """
     
     def __init__(self, xlim, ylim, nx, ny, nu):
-        """@brief TODO: describe function.
+        """@brief Constructor of the PDE class.
 
-        @param self TODO.
-        @param xlim TODO.
-        @param ylim TODO.
-        @param nx TODO.
-        @param ny TODO.
-        @param nu TODO.
-        @return TODO.
+        @param self Self.
+        @param xlim 1D np.array with two entries containing lower and upper
+        bound of the PDE domain along the x-axis.
+        @param ylim 1D np.array with two entries containing lower and upper
+        bound of the PDE domain along the y-axis.
+        @param nx number of rectangular cells along the x-axis.
+        @param ny number of rectangular cells along the y-axis.
+        @param nu Parameter to scale the Laplacian in the PDE.
+        @return Nothing.
         """
         
         self._xlim = xlim
@@ -41,10 +45,11 @@ class PDE:
         self._create_fem_model()
 
     def _create_mesh_and_spaces(self):
-        """@brief TODO: describe function.
+        """@brief Creates finite-element mesh und function spaces for the
+        handling of state and control input.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return Nothing. 
         """
         
         pt_bottom_left = np.array([self._xlim[0], self._ylim[0]])
@@ -63,10 +68,12 @@ class PDE:
         self._CG1 = fem.functionspace(self._mesh, ("Lagrange", 1))
 
     def _create_fem_model(self):
-        """@brief TODO: describe function.
+        """@brief Creates mass matrices for the inner products of two CG1
+        functions, one CG1 and one DG0 function, and two DG0 functions on the
+        PDE mesh.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return Nothing.
         """
         
         u = ufl.TrialFunction(self._CG1)
@@ -82,40 +89,43 @@ class PDE:
 
     @cached_property
     def _Afac(self):
-        """@brief TODO: describe function.
+        """@brief Cached property of factorized left-hand side of the PDE.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return The matrix factorization.
         """
         
         return factorized(self._A)
 
     @cached_property
     def _ATfac(self):
-        """@brief TODO: describe function.
+        """@brief Cached property of the transpose of the factorized left-hand
+        side of the PDE.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return The transpose matrix factorization.
         """
         
         return factorized(self._A.T)
 
     def solve(self, w_dg0_vec):
-        """@brief TODO: describe function.
+        """@brief Solves the PDE / BVP for a given control input.
 
-        @param self TODO.
-        @param w_dg0_vec TODO.
-        @return TODO.
+        @param self Self.
+        @param w_dg0_vec 1D np.array of values of control input DG0 function.
+        @return 1D np.array of values of CG1 function solving the PDE.
         """
         
         return self._Afac(self._MCGDG @ w_dg0_vec)
 
     def solve_adjoint(self, djdu_cg1_vec):
-        """@brief TODO: describe function.
+        """@brief Solves the adjoint PDE / BVP for a given derivative of the
+        objective with respect to u.
 
-        @param self TODO.
-        @param djdu_cg1_vec TODO.
-        @return TODO.
+        @param self Self.
+        @param djdu_cg1_vec 1D np.array of values of the derivative of the
+        objective with respect to u as CG1 function.
+        @return 1D np.array of values of CG1 function solving the adjoint PDE.
         """
         
         return self._ATfac(-self._MCGCG @ djdu_cg1_vec)
