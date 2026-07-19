@@ -24,7 +24,7 @@ def compute_w0_heuristic(opt, hi_reg_param, w0_vec, dir_prefix_):
     """
     
     tvs_ = tvs.TVs(opt._tve, hi_reg_param, opt._bnd)
-    hi = hi.HeuristicInitializer(
+    hi_ = hi.HeuristicInitializer(
         dir_prefix=dir_prefix_,
         f=opt.f,
         df=opt.df,
@@ -35,4 +35,4 @@ def compute_w0_heuristic(opt, hi_reg_param, w0_vec, dir_prefix_):
         rdrsmooth=tvs_.rdrsmooth,
         wlim=opt._wlim,
     )
-    return hi.solve_smooth_relaxation(w0_vec)
+    return hi_.solve_smooth_relaxation(w0_vec)
