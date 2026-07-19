@@ -22,7 +22,7 @@ import src.utility as utility
 
 class PDE:
     """@brief PDE class for the example AD from Baraldi, Manns,
-    Moesezahl, and Severitt 2026.
+    Moesezahl, and Severitt 2026. 
     """
     
     def __init__(self, xlim, ylim, nx, ny, 

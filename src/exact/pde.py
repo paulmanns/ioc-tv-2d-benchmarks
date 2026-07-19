@@ -18,20 +18,25 @@ import src.utility as utility
 
 class PDE:
     """@brief PDE class for the example Exact from Baraldi, Manns,
-    Moesezahl, and Severitt 2026.
+    Moesezahl, and Severitt 2026. This is an elliptic PDE (left-hand side is
+    scaled Laplacian plus identity, right-hand side is control plus fixed
+    source term) with homogeneous Dirichlet boundary conditions.
     """
     
     def __init__(self, xlim, ylim, nx, ny, nu, f_fun):
-        """@brief TODO: describe function.
+        """@brief Constructor of the PDE class.
 
-        @param self TODO.
-        @param xlim TODO.
-        @param ylim TODO.
-        @param nx TODO.
-        @param ny TODO.
-        @param nu TODO.
-        @param f_fun TODO.
-        @return TODO.
+        @param self Self.
+        @param xlim 1D np.array with two entries containing lower and upper
+        bound of the PDE domain along the x-axis.
+        @param ylim 1D np.array with two entries containing lower and upper
+        bound of the PDE domain along the y-axis.
+        @param nx number of rectangular cells along the x-axis.
+        @param ny number of rectangular cells along the y-axis.
+        @param nu Parameter to scale the Laplacian in the .
+        @param f_fun function that takes two real inputs to compute a real
+        output that provides the values for the source term.
+        @return nothing.
         """
         
         self._xlim = xlim
@@ -46,10 +51,11 @@ class PDE:
         self._setup_f()
 
     def _create_mesh_and_spaces(self):
-        """@brief TODO: describe function.
+        """@brief Creates finite-element mesh und function spaces for the
+        handling of state and control input.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return Nothing.
         """
         
         pt_bottom_left = np.array([self._xlim[0], self._ylim[0]])
@@ -68,10 +74,12 @@ class PDE:
         self._CG1 = fem.functionspace(self._mesh, ("Lagrange", 1))
 
     def _create_fem_model(self):
-        """@brief TODO: describe function.
+        """@brief Creates mass matrices for the inner products of two CG1
+        functions, one CG1 and one DG0 functions, and two DG0 functions on the
+        PDE mesh.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return Nothing.
         """
         
         u = ufl.TrialFunction(self._CG1)
@@ -86,10 +94,11 @@ class PDE:
         self._MDGDG = utility.assemble_csr(fem.form(v_dg0*w*ufl.dx))
 
     def _setup_boundary_condition(self):
-        """@brief TODO: describe function.
+        """@brief Setup auxiliary variables for homogeneous Dirichlet boundary
+        condition, in particular a lifting approach.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return Nothing.
         """
         
         self._bc0_facets = mesh.locate_entities_boundary(
@@ -141,10 +150,12 @@ class PDE:
                            np.zeros_like(self._bc0_A_rhs_vec))
         
     def _setup_f(self):
-        """@brief TODO: describe function.
+        """@brief Setup a source term 1D np.array of values of an fem.Function
+        of space DG0 by interpolating values using the function handle f_fun
+        passed to the constructor.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return Nothing.
         """
         
         f = fem.Function(self._DG0)
@@ -153,40 +164,46 @@ class PDE:
         
     @cached_property
     def _PbcMCGDG(self):
-        """@brief TODO: describe function.
+        """@brief Cached property of a modified mass matrix of an inner product
+        of a CG1 and DG0 function. The dofs corresponding to the Dirichlet
+        boundary condition are set to zero
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return The modified mass matrix.
         """
         
         return self._bc0_P @ self._MCGDG
 
     @cached_property
     def _Abc_fac(self):
-        """@brief TODO: describe function.
+        """@brief Cached property of factorized left-hand side of the PDE
+        after applying the lifting preparation for the Dirichlet boundary
+        condition.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return The matrix factorization.
         """
         
         return factorized(self._bc0_A)
 
     @cached_property
     def _AbcT_fac(self):
-        """@brief TODO: describe function.
+        """@brief Cached property of the transpose of the factorized left-hand
+        side of the PDE after applying the lifting preparation for the Dirichlet
+        boundary condition.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return The transpose matrix factorization.
         """
         
         return factorized(self._bc0_A.T)
 
     def solve(self, w_dg0_vec):
-        """@brief TODO: describe function.
+        """@brief Solves the PDE / BVP for a given control input.
 
-        @param self TODO.
-        @param w_dg0_vec TODO.
-        @return TODO.
+        @param self Self.
+        @param w_dg0_vec 1D np.array of values of control input DG0 function.
+        @return 1D np.array of values of CG1 function solving the PDE.
         """
         
         rhs_vec = self._PbcMCGDG @ (w_dg0_vec + self._f_vec) \
@@ -197,11 +214,13 @@ class PDE:
         return u_vec
 
     def solve_adjoint(self, djdu_cg1_vec):
-        """@brief TODO: describe function.
+        """@brief Solves the adjoint PDE / BVP for a given derivative of the
+        objective with respect to u.
 
-        @param self TODO.
-        @param djdu_cg1_vec TODO.
-        @return TODO.
+        @param self Self.
+        @param djdu_cg1_vec 1D np.array of values of the derivative of the
+        objective with respect to u as CG1 function.
+        @return 1D np.array of values of CG1 function solving the adjoint PDE.
         """
         
         return self._AbcT_fac(-self._MCGCG @ djdu_cg1_vec)

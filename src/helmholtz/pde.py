@@ -32,7 +32,7 @@ class PDESolveWrapper:
 
         @param self Self.
         @param x Input for which the PDE is to be solved.
-        @return nothing.
+        @return Nothing.
         """
         
         self.values = x
@@ -42,7 +42,7 @@ class PDESolveWrapper:
         """@brief Hash of self.h
 
         @param self Self.
-        @return the hash of self.h.
+        @return The hash of self.h.
         """
         
         return hash(self.h)
@@ -52,7 +52,7 @@ class PDESolveWrapper:
         PDE solves.
 
         @param self Self.
-        @param __value PDESolve.
+        @param __value PDESolveWrapper to compare to.
         @return True if equal, False otherwise.
         """
         
@@ -63,8 +63,8 @@ def memoizer(expensive_function):
     """@brief Wrapper to cache a computationally expensive function evaluation
     results for several inputs.
 
-    @param expensive_function handle to the expensive function.
-    @return the callable that wraps and caches expensive_function.
+    @param expensive_function Handle to the expensive function.
+    @return The callable that wraps and caches expensive_function.
     """
 
     @lru_cache(maxsize=16)
@@ -72,7 +72,7 @@ def memoizer(expensive_function):
         """@brief Used to cache expensive_function over 16 calls.
 
         @param shell Input forwarding for the expensive_function call.
-        @return the result of the expensive_function call.
+        @return The result of the expensive_function call.
         """
         
         return expensive_function(shell.values)
@@ -84,7 +84,7 @@ def memoizer(expensive_function):
         array x.
 
         @param x 1D np.array for the solve to wrap.
-        @return the result of the expensive_function call with input x.
+        @return The result of the expensive_function call with input x.
         """
         
         shell = PDESolveWrapper(x)
@@ -110,14 +110,14 @@ class PDE:
         @param xlim 1D np.array with two entries containing lower and upper
         bound of the PDE domain along the x-axis.
         @param ylim 1D np.array with two entries containing lower and upper
-        bound of the PDE domain along the x-axis.
-        @param nx number of rectangular cells along the x-axis.
-        @param ny number of rectangular cells along the y-axis.
-        @param k0_scalar wave number.
-        @param q_scalar scaling for control input in (bi)linear terms.
+        bound of the PDE domain along the y-axis.
+        @param nx Number of rectangular cells along the x-axis.
+        @param ny Number of rectangular cells along the y-axis.
+        @param k0_scalar Wave number.
+        @param q_scalar Scaling for control input in (bi)linear terms.
         @param u0_dir 1D np.array with two entries that contains the direction
         vector of the incident wave.
-        @return nothing.
+        @return Nothing.
         """
         
         self._xlim = xlim
@@ -137,7 +137,7 @@ class PDE:
         imaginary part) of the state.
 
         @param self Self.
-        @return nothing.
+        @return Nothing.
         """
         
         pt_bottom_left = np.array([self._xlim[0], self._ylim[0]])
@@ -165,7 +165,7 @@ class PDE:
         functions on the PDE mesh.
 
         @param self Self.
-        @return nothing.
+        @return Nothing.
         """
         
         w = ufl.TrialFunction(self._DG0)
@@ -197,7 +197,7 @@ class PDE:
         condition.
 
         @param self Self.
-        @return the assembled matrix in CSR format.
+        @return The assembled matrix in CSR format.
         """
         
         u = ufl.TrialFunction(self._V_CG1)
@@ -228,7 +228,6 @@ class PDE:
     def _k02(self):
         """@brief Cached property of the squared wave number as fem.Constant
         object.
-
 
         @param self Self.
         @return Squared wave number as fem.Constant object.
