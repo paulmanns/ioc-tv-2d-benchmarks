@@ -1,5 +1,9 @@
-"""@brief TODO: module documentation.
-
+"""@brief SLIP (Sequential Linear Integer Programming) algorithm for solving
+integer optimization problems with total variation regularization with a
+trust-region approach. The function space convergence theory can be found in
+Manns, Paul, and Annika Schiemann. "On integer optimal control with total
+variation regularization on multidimensional domains." SIAM Journal on Control
+and Optimization 61.6 (2023): 3415-3441.
 """
 
 import logging

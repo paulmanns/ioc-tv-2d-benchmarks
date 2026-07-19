@@ -92,7 +92,7 @@ class TVs:
             sqr_dofs = fem.locate_dofs_topological(
                 self._tve._DG0,
                 sqr_dim,
-                np.array(self._tve._f2s.links(f).tolist())
+                np.array(self._tve._f2r.links(f).tolist())
             )
             
             # dy of stencil

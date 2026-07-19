@@ -1,5 +1,4 @@
-"""@brief TODO: module documentation.
-
+"""@brief Module for the trust-region subproblem solver (TRS).
 """
 
 import logging
@@ -10,9 +9,12 @@ from pathlib import Path
 import calc_weights
 import math
 
-# Solver for trust-region subproblem.
+
 class TRS:
-    """@brief TODO: describe class.
+    """@brief Trust-region subproblem solver for the discrete trust-region
+    problem with linear model and TV regularization based on the Gurobi MIP
+    solver. The subproblem domain is defined by a subset of the degrees of
+    freedom of the DG0 control function.
     """
     
     def __init__(
@@ -33,26 +35,41 @@ class TRS:
             dir_prefix=".",
             log_level=logging.INFO,                        
             ):
-        # Input data for optimization problem.
-        """@brief TODO: describe function.
+        """@brief Constructor for the trust-region subproblem solver.
 
-        @param self TODO.
-        @param c_vec TODO.
-        @param vol_vec TODO.
-        @param w_vec TODO.
-        @param Delta TODO.
-        @param wmin TODO.
-        @param wmax TODO.
-        @param tve TODO.
-        @param tvh TODO.
-        @param tvh_lazy TODO.
-        @param bnd TODO.
-        @param cuts TODO.
-        @param early_termination TODO.
-        @param dof_indices TODO.
-        @param dir_prefix TODO.
-        @param log_level TODO.
-        @return TODO.
+        @param self Self.
+        @param c_vec 1D np.arrar of coefficients for the linear objective term.
+        @param vol_vec 1D np.array of volumes for the grid cells.
+        @param w_vec 1D np.array of values for the DG0 control function.
+        @param Delta Trust-region radius.
+        @param wmin Lower bounds for the control values.
+        @param wmax Upper bounds for the control values.
+        @param tve TVE instance containing control grid / tau-grid information.
+        @param tvh TVH instance containing the TV regularization discretization
+        and h-grid information.
+        @param tvh_lazy Flag indicating if the TVH term is computed using a lazy
+        constraint callback mechanism. If False, the TVH term is computed using
+        an outer approximation loop over subproblem solves with one constraint
+        added per solve.
+        @param bnd Flag indicating if Dirichlet boundary conditions are used
+        for the TV regularization term.
+        @param cuts Flag indicating if cutting planes are used to improve the LP
+        relaxation of the subproblem using the cutting planes described in
+        * (binary case) Paul Manns and Marvin Severitt. "On discrete subproblems in integer
+        optimal control with total variation regularization in two dimensions."
+        INFORMS Journal on Computing 37.4 (2025): 1121-1141.
+        * (multi-integer case) Marvin Severitt. "Integer linear programming for
+        trust-region subproblems in integer optimal control with total variation
+        regularization." PhD Thesis at TU Dortmund (2025).
+        @param early_termination Flag indicating if the subproblem solver may
+        terminate early when a the predicted reduction is positive and
+        (relatively) large enough and compute time limits are met.
+        @param dof_indices 1D np.array of indices for the degrees of freedom of
+        that define the subproblem domain. If None, all degrees of freedom are
+        used.
+        @param dir_prefix Path prefix for the log file.
+        @param log_level Logging level for the log file.
+        @return nothing.
         """
         
         self._c_vec = c_vec
@@ -96,12 +113,12 @@ class TRS:
         self.setup_ilp()
 
     def _setup_logging(self, log_dir_prefix, log_level):
-        """@brief TODO: describe function.
+        """@brief Setup logging for the trust-region subproblem solver.
 
-        @param self TODO.
-        @param log_dir_prefix TODO.
-        @param log_level TODO.
-        @return TODO.
+        @param self Self.
+        @param log_dir_prefix Path prefix for the log file.
+        @param log_level Logging level for the log file.
+        @return nothing.
         """
         
         path = Path.cwd() / log_dir_prefix
@@ -122,10 +139,11 @@ class TRS:
         self._logger.propagate = False
 
     def setup_ilp(self):
-        """@brief TODO: describe function.
+        """@brief Setup the Gurobi integer linear programming model for the
+        trust-region subproblem.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return nothing.
         """
         
         self._ilp = grb.Model("ilp")
@@ -269,11 +287,14 @@ class TRS:
             self._cuts_box_call_ctr = 0
 
     def update_radius(self, Delta):
-        """@brief TODO: describe function.
+        """@brief Updates the trust-region radius by adding a new constraint to
+        the Gurobi model. Allows to avoid rebuilding the model from scratch when
+        only the trust-region radius is changed due to step rejection in the
+        trust-region algorithm.
 
-        @param self TODO.
-        @param Delta TODO.
-        @return TODO.
+        @param self Self.
+        @param Delta New trust-region radius.
+        @return nothing.
         """
         
         self._Delta = Delta
@@ -284,12 +305,13 @@ class TRS:
         )
     
     def incb_early_termination_handler(self, model, where):
-        """@brief TODO: describe function.
+        """@brief Callback function for early termination of the subproblem
+        solve.
 
-        @param self TODO.
-        @param model TODO.
-        @param where TODO.
-        @return TODO.
+        @param self Self.
+        @param model Gurobi model.
+        @param where Callback location within Gurobi optimize.
+        @return nothing.
         """
         
         if where == grb.GRB.Callback.MIP \
@@ -315,73 +337,14 @@ class TRS:
                 if pred_bst >= 0.5*pred_bnd and pred_bnd > self.ET_EPS_NUM:
                     model.terminate()
 
-    def incb_rounded_solution(self, model, where):
-        """@brief TODO: describe function.
-
-        @param self TODO.
-        @param model TODO.
-        @param where TODO.
-        @return TODO.
-        """
-        
-        if self._compute_rounded_initialization \
-            and where == grb.GRB.Callback.MIPNODE \
-            and model.cbGet(grb.GRB.Callback.MIPNODE_STATUS) == grb.GRB.OPTIMAL:
-            
-            d_rel = model.cbGetNodeRel(self._d)
-            int_mask = np.abs(d_rel - np.rint(d_rel)) < 1e-3
-            d_rel[int_mask] = np.rint(d_rel[int_mask])
-            d_floor = np.floor(self._w_vec[self._dof_indices] + d_rel) \
-                - self._w_vec[self._dof_indices]
-            d_ceil = np.ceil(self._w_vec[self._dof_indices] + d_rel) \
-                - self._w_vec[self._dof_indices]
-            d_slack_floor = np.abs(d_floor)
-            d_slack_ceil = np.abs(d_ceil)
-            capacity_floor = self._vol_scal * \
-                self._vol_vec[self._dof_indices] @ d_slack_floor
-            capacity_ceil = self._vol_scal * \
-                self._vol_vec[self._dof_indices] @ d_slack_ceil
-
-            if capacity_floor <= self._vol_scal * self._Delta:
-                wtrial_floor_vec = self._w_vec.copy()
-                wtrial_floor_vec[self._dof_indices] += d_floor
-                tv_int_slack_floor = np.abs(self._tve._ido_csr @ wtrial_floor_vec)
-                V_int_floor = np.sum(tv_int_slack_floor) / self._tve._c_tv_tvh
-                model.cbSetSolution(self._d, d_floor)
-                model.cbSetSolution(self._d_slack, d_slack_floor)
-                model.cbSetSolution(self._tv_int_slack, tv_int_slack_floor)
-                model.cbSetSolution(self._V_int, V_int_floor)
-                if self._bnd:
-                    tv_bnd_slack_floor = np.abs(self._tve._bdo_csr @ wtrial_floor_vec)
-                    V_bnd_floor = np.sum(tv_bnd_slack_floor)
-                    model.cbSetSolution(self._tv_bnd_slack, tv_bnd_slack_floor)
-                    model.cbSetSolution(self._V_bnd, V_bnd_floor)
-                model.cbUseSolution()
-
-            if capacity_ceil <= self._vol_scal * self._Delta:
-                wtrial_ceil_vec = self._w_vec.copy()
-                wtrial_ceil_vec[self._dof_indices] += d_ceil
-                tv_int_slack_ceil = np.abs(self._tve._ido_csr @ wtrial_ceil_vec)
-                V_int_ceil = np.sum(tv_int_slack_ceil) / self._tve._c_tv_tvh
-                model.cbSetSolution(self._d, d_ceil)
-                model.cbSetSolution(self._d_slack, d_slack_ceil)
-                model.cbSetSolution(self._tv_int_slack, tv_int_slack_ceil)
-                model.cbSetSolution(self._V_int, V_int_ceil)
-                if self._bnd:                
-                    tv_bnd_slack_ceil = np.abs(self._tve._bdo_csr @ wtrial_ceil_vec)
-                    V_bnd_ceil = np.sum(tv_bnd_slack_ceil)
-                    model.cbSetSolution(self._tv_bnd_slack, tv_bnd_slack_ceil)
-                    model.cbSetSolution(self._V_bnd, V_bnd_ceil)                    
-                model.cbUseSolution()
-            self._compute_rounded_initialization = False
-
     def tve_cb(self, model, where):
-        """@brief TODO: describe function.
+        """@brief Callback function when exact (anisotropic) TV regularization
+        on the control grid is used in the subproblem solves.
 
-        @param self TODO.
-        @param model TODO.
-        @param where TODO.
-        @return TODO.
+        @param self Self.
+        @param model Gurobi model.
+        @param where Callback location within Gurobi optimize.
+        @return nothing.
         """
         
         if self._cuts:
@@ -391,12 +354,14 @@ class TRS:
             self.incb_early_termination_handler(model, where)
 
     def tvh_outer_cb(self, model, where):
-        """@brief TODO: describe function.
+        """@brief Callback function when outer approximation of TV
+        regularization with isotropic TVh term on the h-grid is used in the
+        subproblem solves.
 
-        @param self TODO.
-        @param model TODO.
-        @param where TODO.
-        @return TODO.
+        @param self Self.
+        @param model Gurobi model.
+        @param where Callback location within Gurobi optimize.
+        @return nothing.
         """
         
         if self._cuts:
@@ -404,12 +369,14 @@ class TRS:
             self.incb_boxcuttingplanes(model, where)
 
     def tvh_lazy_cb(self, model, where):
-        """@brief TODO: describe function.
+        """@brief Callback function when lazy constraints for TV
+        regularization with isotropic TVh term on the h-grid are used in the
+        subproblem solves.
 
-        @param self TODO.
-        @param model TODO.
-        @param where TODO.
-        @return TODO.
+        @param self Self.
+        @param model Gurobi model.
+        @param where Callback location within Gurobi optimize.
+        @return nothing.
         """
         
         if self._cuts:
@@ -420,12 +387,13 @@ class TRS:
             self.incb_early_termination_handler(model, where)
 
     def incb_fullyconnected_cuttingplanes(self, model, where):
-        """@brief TODO: describe function.
+        """@brief Callback function for cutting planes based on a fully
+        connected graph; see Manns and Severitt 2025 and Severitt 2025.
 
-        @param self TODO.
-        @param model TODO.
-        @param where TODO.
-        @return TODO.
+        @param self Self.
+        @param model Gurobi model.
+        @param where Callback location within Gurobi optimize.
+        @return nothing.
         """
         
         if where == grb.GRB.Callback.MIPNODE \
@@ -556,15 +524,16 @@ class TRS:
                 + bigM * (Delta - remcap)
             )
             self._cuts_full_applied_ctr += 1
-   
         
     def incb_boxcuttingplanes(self, model, where):
-        """@brief TODO: describe function.
+        """@brief Callback function for cutting planes based on a bounding box
+        around the fractional component; see Manns and Severitt 2025 and
+        Severitt 2025.
 
-        @param self TODO.
-        @param model TODO.
-        @param where TODO.
-        @return TODO.
+        @param self Self.
+        @param model Gurobi model.
+        @param where Callback location within Gurobi optimize.
+        @return nothing.
         """
         
         if where == grb.GRB.Callback.MIPNODE \
@@ -700,14 +669,13 @@ class TRS:
             )
             self._cuts_box_applied_ctr += 1
                 
-
     def incb_tvh_lazyconstraints(self, model, where):
-        """@brief TODO: describe function.
+        """@brief Callback function for TVh lazy constraints.
 
-        @param self TODO.
-        @param model TODO.
-        @param where TODO.
-        @return TODO.
+        @param self Self.
+        @param model Gurobi model.
+        @param where Callback location within Gurobi optimize.
+        @return nothing.
         """
         
         if where == grb.GRB.Callback.MIPSOL:
@@ -761,10 +729,12 @@ class TRS:
             self._tvh_ctr += 1
 
     def set_zero(self):
-        """@brief TODO: describe function.
+        """@brief Provides d = 0 as a starting point for the subproblem solve
+        because d = 0 is always a feasible solution, which may not always be
+        recognized immediately by Gurobi.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return nothing.
         """
         
         self._logger.info("Providing d = 0.")
@@ -786,13 +756,15 @@ class TRS:
             self._V_bnd.Start = np.sum(tv_bnd_slack)
 
     def solve(self, n, k, reg_offset):
-        """@brief TODO: describe function.
+        """@brief Solves the trust-region subproblem with Gurobi and returns
+        the optimal step d and the optimal objective value (trust-region
+        subproblem model evaluated at the optimal point).
 
-        @param self TODO.
-        @param n TODO.
-        @param k TODO.
-        @param reg_offset TODO.
-        @return TODO.
+        @param self Self.
+        @param n Index of the current outer iteration in (Patch-)SLIP.
+        @param k Index of the current inner iteration in (Patch-)SLIP.
+        @param reg_offset Regularization offset.
+        @return Tuple of the optimal step d and the optimal objective value.
         """
         
         path = Path.cwd() / self._dir_prefix / "grb_trs"
@@ -889,11 +861,16 @@ class TRS:
         return obj, d
    
     def compute_patch_selection_score(self, select_crit):
-        """@brief TODO: describe function.
+        """@brief Score function for patch selection in the Randomized
+        Patch-SLIP algorithm. The higher the score, the more likely a patch is
+        selected for the next inner iteration. Currently, "dof" (likelihood
+        proportional to number of dofs) or "uniform" (all patches equally)
+        are supported. This function may be moved to the Randomized Patch-SLIP 
+        function in the future.
 
-        @param self TODO.
-        @param select_crit TODO.
-        @return TODO.
+        @param self Self.
+        @param select_crit Selection criterion.
+        @return Score for the given criterion.
         """
         
         if select_crit == "dof":

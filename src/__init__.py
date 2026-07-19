@@ -1,4 +1,3 @@
-"""@brief TODO: module documentation.
-
+"""@brief Init module.
 """
 

@@ -1,5 +1,5 @@
-"""@brief TODO: module documentation.
-
+"""@brief Exact TV regularization (TVe) on the control grid in 2D using
+rectangular grid cells.
 """
 
 import logging
@@ -13,27 +13,27 @@ from dolfinx import fem, mesh
 from mpi4py import MPI
 
 
-# TVe class handling exact TV regularization in 2D using rectangular grid cells.
-# Exact TV regularization has anisotropic effects due to the geometry of the
-# discretization cells.
 class TVe:
-    # Creates rectangular axis-aligned control grid of rectangular axis-aligned 
-    # discretization cells.
-    """@brief TODO: describe class.
+    """@brief TVe class handling exact TV regularization in 2D using rectangular
+    grid cells. Exact TV regularization has anisotropic effects due to the
+    geometry of the discretization cells. Handles rectangular axis-aligned
+    control grid of rectangular axis-aligned discretization cells.
     """
     
-    def __init__(self, xlim, ylim, nx, ny,
-                 dir_prefix=".", log_level=logging.INFO):
-        """@brief TODO: describe function.
+    def __init__(self, xlim, ylim, nx, ny, dir_prefix=".",
+                 log_level=logging.INFO):
+        """@brief Constructor for TVe class.
 
-        @param self TODO.
-        @param xlim TODO.
-        @param ylim TODO.
-        @param nx TODO.
-        @param ny TODO.
-        @param dir_prefix TODO.
-        @param log_level TODO.
-        @return TODO.
+        @param self Self.
+        @param xlim 1D np.array with two entries of the x-limits of the control
+        domain.
+        @param ylim 1D np.array with two entries of the y-limits of the control
+        domain.
+        @param nx Number of cells in the x-direction.
+        @param ny Number of cells in the y-direction.
+        @param dir_prefix Directory prefix for logging.
+        @param log_level Logging level.
+        @return nothing.
         """
         
         assert xlim.size == 2
@@ -50,12 +50,12 @@ class TVe:
         self._DG0 = fem.functionspace(self._mesh, ("DG", 0))
 
     def _setup_logging(self, log_dir_prefix, log_level):
-        """@brief TODO: describe function.
+        """@brief Setup logging for TVe class.
 
-        @param self TODO.
-        @param log_dir_prefix TODO.
-        @param log_level TODO.
-        @return TODO.
+        @param self Self.
+        @param log_dir_prefix directory prefix for logging.
+        @param log_level logging level.
+        @return nothing.
         """
         
         path = Path.cwd() / log_dir_prefix
@@ -75,10 +75,11 @@ class TVe:
         self._logger.propagate = False
 
     def _setup_mesh(self):
-        """@brief TODO: describe function.
+        """@brief Setup mesh (control grid / tau-grid in Manns and Schiemann 2025)
+        for TVe class.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return nothing.
         """
         
         pt_bottom_left = np.array([self._xlim[0], self._ylim[0]])
@@ -93,11 +94,12 @@ class TVe:
             self._mesh.topology.dim, self._mesh.topology.dim
         )
 
-    def _create_f2s(self):
-        """@brief TODO: describe function.
+    def _create_f2r(self):
+        """@brief Creates a connectivity map from facets (edges) to rectangles
+        (cells).
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return The connectivity map from facets to rectangles.
         """
         
         self._mesh.topology.create_connectivity(
@@ -107,11 +109,12 @@ class TVe:
             self._mesh.topology.dim - 1, self._mesh.topology.dim
         )
 
-    def _create_s2f(self):
-        """@brief TODO: describe function.
+    def _create_r2f(self):
+        """@brief Creates a connectivity map from rectangles (cells) to
+        facets (edges).
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return The connectivity map from rectangles to facets.
         """
         
         self._mesh.topology.create_connectivity(
@@ -122,10 +125,11 @@ class TVe:
         )
    
     def _create_ido_csr(self):
-        """@brief TODO: describe function.
-
-        @param self TODO.
-        @return TODO.
+        """@brief Creates difference operator / stencil over the interior facets
+        in CSR format.
+        
+        @param self Self.
+        @return The interior differences operator in CSR format.
         """
         
         self._logger.info("Assembling interior differences operator ...")
@@ -147,7 +151,7 @@ class TVe:
             * np.repeat(ido_h, 2)
         for i, f in enumerate(int_facets):
             sqr_dofs = fem.locate_dofs_topological(
-                self._DG0, sqr_dim, np.array(self._f2s.links(f).tolist())
+                self._DG0, sqr_dim, np.array(self._f2r.links(f).tolist())
             )
             ido_col_idx[2*i:2*i+2] = sqr_dofs[:]
             assert sqr_dofs.size == 2
@@ -162,10 +166,11 @@ class TVe:
         return ido_csr
 
     def _create_bdo_csr(self):
-        """@brief TODO: describe function.
+        """@brief Creates difference operator / stencil over the boundary facets
+        in CSR format.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return The boundary differences operator in CSR format.
         """
         
         self._logger.info("Assembling boundary differences operator ...")
@@ -181,7 +186,7 @@ class TVe:
         bdo_val = bdo_h
         for i, f in enumerate(bnd_facets):
             sqr_dofs = fem.locate_dofs_topological(
-                self._DG0, sqr_dim, np.array(self._f2s.links(f).tolist())
+                self._DG0, sqr_dim, np.array(self._f2r.links(f).tolist())
             )
             assert sqr_dofs.size == 1
             bdo_col_idx[i] = sqr_dofs[:]
@@ -194,102 +199,109 @@ class TVe:
         return bdo_csr
     
     def _create_dof2ctr(self):
-        """@brief TODO: describe function.
+        """@brief Creates mapping from degrees of freedom to coordinates of the
+        cell centers.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return Matrix of the mapping.
         """
         
         return self._DG0.tabulate_dof_coordinates()[:,:2]
 
     @cached_property
     def _dof2ctr(self):
-        """@brief TODO: describe function.
+        """@brief Cached property of the mapping from degrees of freedom to
+        coordinates of the cell centers.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return Matrix of the mapping.
         """
         
         return self._create_dof2ctr()
 
     @cached_property
-    # facets (edges) to squares map
-    def _f2s(self):
-        """@brief TODO: describe function.
+    def _f2r(self):
+        """@brief Cached property of the connectivity map from facets to
+        rectangles.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return The connectivity map from facets to rectangles.
         """
         
-        return self._create_f2s()
+        return self._create_f2r()
 
     @cached_property
-    # squares to facets (edges) map
-    def _s2f(self):
-        """@brief TODO: describe function.
+    def _r2f(self):
+        """@brief Cached property of the connectivity map from rectangles to
+        facets.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return The connectivity map from rectangles to facets.
         """
         
-        return self._create_s2f()
+        return self._create_r2f()
 
     @cached_property
-    # interior differences operator
     def _ido_csr(self):
-        """@brief TODO: describe function.
+        """@brief Cached property of difference operator / stencil over the
+        interior facets in CSR format.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return the interior differences operator in CSR format.
         """
         
         return self._create_ido_csr()
     
     @cached_property
-    # boundary differences operator
     def _bdo_csr(self):
-        """@brief TODO: describe function.
+        """@brief Cached property of difference operator / stencil over the
+        boundary facets in CSR format.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return the boundary differences operator in CSR format.
         """
         
         return self._create_bdo_csr()    
 
     def _eval_interior_differences(self, w_vec):
-        """@brief TODO: describe function.
+        """@brief applies the interior differences operator to a DG0 control
+        function with values stored in w_vec.
 
-        @param self TODO.
-        @param w_vec TODO.
-        @return TODO.
+        @param self Self.
+        @param w_vec The vector of control values.
+        @return The result of applying the interior differences operator.
         """
         
         return self._ido_csr @ w_vec
 
     def _eval_boundary_differences(self, w_vec):
-        """@brief TODO: describe function.
+        """@brief applies the boundary differences operator to a DG0 control
+        function with values stored in w_vec.
 
-        @param self TODO.
-        @param w_vec TODO.
-        @return TODO.
+        @param self Self.
+        @param w_vec The vector of control values.
+        @return The result of applying the boundary differences operator.
         """
         
         return self._bdo_csr @ w_vec
     
-    # scale_tv_int = True indicates that the interior facets are scaled by one
-    #     over c_tv_tvh. This makes sense when using TVh to approximate the
-    #     true value of TV for fine enough grids to make the exact TV
-    #     contribution vanish for fine enough grids.
-    # bnd = True indicates that TV of the boundary is computed and added to the
-    #     TV term assuming homogeneous Dirichlet boundary data.
     def eval_tve(self, w_vec, scale_tv_int=False, bnd=False):
-        """@brief TODO: describe function.
+        """@brief Computes the exact TV regularization term for a DG0 control
+        function with values stored in w_vec. scale_tv_int = True indicates that
+        the interior facets are scaled by one over c_tv_tvh. This makes sense
+        when using TVh to approximate the true value of TV for fine enough grids
+        to make the exact TV contribution vanish for fine enough grids; see
+        Manns and Schiemann 2025. This also makes sense when the values need
+        to be compared to the TVh term for the same control function.
+        bnd = True indicates that TV of the boundary is computed and added to
+        the TV term assuming homogeneous Dirichlet boundary data.
 
-        @param self TODO.
-        @param w_vec TODO.
-        @param scale_tv_int TODO.
-        @param bnd TODO.
-        @return TODO.
+        @param self Self.
+        @param w_vec The vector of control values.
+        @param scale_tv_int Flag indicating if the interior TV term is scaled.
+        @param bnd Flag indicating if the boundary TV term is computed and
+        added.
+        @return The exact TV regularization term.
         """
         
         tv_int = np.linalg.norm(self._eval_interior_differences(w_vec), 1)

@@ -205,7 +205,7 @@ class TVh:
         qclp.setParam("OutputFlag", 0)
 
         path = Path.cwd() / self._dir_prefix
-        path.mkdir(parC a quents=True, exist_ok=True)
+        path.mkdir(parents=True, exist_ok=True)
         np.savetxt(str(path / "tvh_dof_list.csv"),
                    dof_map.dof_list, delimiter=",")
         np.savetxt(str(path / "tvh_dof_h.csv"), dof_map.dof_h, delimiter=",")
