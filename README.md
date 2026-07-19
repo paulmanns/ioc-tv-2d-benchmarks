@@ -12,7 +12,8 @@ with total variation regularization. (2026)
 ** numpy 2.1.3
 ** scipy 1.14.1
 ** sympy 1.13.3
-** pybind 2.13.6
+** pybind11 75.6.0
+** setuptools
 
 # Installation
 ** python setup.py install

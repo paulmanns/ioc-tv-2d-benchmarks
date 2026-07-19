@@ -13,7 +13,6 @@ ext_modules = [
     Pybind11Extension(
         "calc_weights",
         ["src/weights_fullyconnected.cpp"],
-        # Example: passing in the version to the compiled code
         define_macros=[("VERSION_INFO", __version__)],
     ),
 ]
