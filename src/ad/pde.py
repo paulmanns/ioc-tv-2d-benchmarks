@@ -1,5 +1,7 @@
-"""@brief TODO: module documentation.
+"""@brief Implements the PDE for the example AD from the paper
 
+Baraldi, Manns, Moesezahl, and Severitt." Randomization and performance improvement
+for integer optimal control with total variation regularization. (2026)
 """
 
 import numpy as np
@@ -19,7 +21,8 @@ from petsc4py import PETSc
 import src.utility as utility
 
 class PDE:
-    """@brief TODO: describe class.
+    """@brief PDE class for the example AD from Baraldi, Manns,
+    Moesezahl, and Severitt 2026.
     """
     
     def __init__(self, xlim, ylim, nx, ny, 

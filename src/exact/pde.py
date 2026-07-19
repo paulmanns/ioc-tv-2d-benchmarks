@@ -1,23 +1,24 @@
-"""@brief TODO: module documentation.
+"""@brief Implements the PDE for the example Exact from the paper
 
+Baraldi, Manns, Moesezahl, and Severitt." Randomization and performance improvement
+for integer optimal control with total variation regularization. (2026)
 """
 
 import numpy as np
 from functools import cached_property
 from scipy.sparse.linalg import factorized
 
-# dolfinx-related imports
 import dolfinx.fem.petsc
 import ufl
 from dolfinx import mesh, fem
 from mpi4py import MPI
 from petsc4py import PETSc
 
-# imports from this package
 import src.utility as utility
 
 class PDE:
-    """@brief TODO: describe class.
+    """@brief PDE class for the example Exact from Baraldi, Manns,
+    Moesezahl, and Severitt 2026.
     """
     
     def __init__(self, xlim, ylim, nx, ny, nu, f_fun):

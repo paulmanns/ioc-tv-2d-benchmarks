@@ -1,5 +1,7 @@
-"""@brief TODO: module documentation.
+"""@brief Implements the PDE for the example Helmholtz from the paper
 
+Baraldi, Manns, Moesezahl, and Severitt." Randomization and performance improvement
+for integer optimal control with total variation regularization. (2026)
 """
 
 import hashlib
@@ -9,7 +11,6 @@ from functools import cached_property
 from scipy.sparse.linalg import factorized, norm, spsolve
 from scipy.sparse import diags
 
-# dolfinx-related imports
 import dolfinx.fem.petsc
 import ufl
 from basix.ufl import element
@@ -17,68 +18,73 @@ from dolfinx import mesh, fem
 from mpi4py import MPI
 from petsc4py import PETSc
 
-# imports from this package
 import src.utility as utility
 
     
 class PDESolveWrapper:
-    """@brief TODO: describe class.
+    """@brief Wrapper to cache the (nonlinear) PDE solution to save compute
+    time because the solution for the same input is often accessed multiple
+    times.
     """
     
     def __init__(self, x: np.array) -> None:
-        """@brief TODO: describe function.
+        """@brief Constructor of PDESolveWrapper class.
 
-        @param self TODO.
-        @param x TODO.
-        @return TODO.
+        @param self Self.
+        @param x Input for which the PDE is to be solved.
+        @return nothing.
         """
         
         self.values = x
         self.h = hashlib.sha224(x.view()).hexdigest()
 
     def __hash__(self) -> int:
-        """@brief TODO: describe function.
+        """@brief Hash of self.h
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return the hash of self.h.
         """
         
         return hash(self.h)
     
     def __eq__(self, __value: object) -> bool:
-        """@brief TODO: describe function.
+        """@brief Determines equality based on the hases of the inputs to the
+        PDE solves.
 
-        @param self TODO.
-        @param __value TODO.
-        @return TODO.
+        @param self Self.
+        @param __value PDESolve.
+        @return True if equal, False otherwise.
         """
         
         return __value.h == self.h
     
     
 def memoizer(expensive_function):
-    """@brief TODO: describe function.
+    """@brief Wrapper to cache a computationally expensive function evaluation
+    results for several inputs.
 
-    @param expensive_function TODO.
-    @return TODO.
+    @param expensive_function handle to the expensive function.
+    @return the callable that wraps and caches expensive_function.
     """
 
     @lru_cache(maxsize=16)
     def cached_wrapper(shell):
-        """@brief TODO: describe function.
+        """@brief Used to cache expensive_function over 16 calls.
 
-        @param shell TODO.
-        @return TODO.
+        @param shell Input forwarding for the expensive_function call.
+        @return the result of the expensive_function call.
         """
         
         return expensive_function(shell.values)
 
     @wraps(expensive_function)
     def wrapper(x: np.array):
-        """@brief TODO: describe function.
+        """@brief Wraps the expensive_function and passes the input through
+        PDESolveWrapper, which does hashing for fast comparison of the input
+        array x.
 
-        @param x TODO.
-        @return TODO.
+        @param x 1D np.array for the solve to wrap.
+        @return the result of the expensive_function call with input x.
         """
         
         shell = PDESolveWrapper(x)
@@ -88,22 +94,30 @@ def memoizer(expensive_function):
 
 
 class PDE:
-    """@brief TODO: describe class.
+    """@brief PDE class for the example Helmholtz from Baraldi, Manns,
+    Moesezahl, and Severitt 2026. This is a Helmholtz PDE over the field of
+    complex numbers with Robin boundary conditions on a rectangular domain.
+    The domain is discretized into nx times ny rectangular cells that are
+    decomposed into four triangles each. Please see the indicated paper for
+    details and mathematical properties of the PDE.
     """
     
     def __init__(self, xlim, ylim, nx, ny,
                  k0_scalar=6.*np.pi, q_scalar=1.5, u0_dir=np.array([0., 1.])):
-        """@brief TODO: describe function.
+        """@brief Constructor of Helmholtz PDE class.
 
-        @param self TODO.
-        @param xlim TODO.
-        @param ylim TODO.
-        @param nx TODO.
-        @param ny TODO.
-        @param k0_scalar TODO.
-        @param q_scalar TODO.
-        @param u0_dir TODO.
-        @return TODO.
+        @param self Self.
+        @param xlim 1D np.array with two entries containing lower and upper
+        bound of the PDE domain along the x-axis.
+        @param ylim 1D np.array with two entries containing lower and upper
+        bound of the PDE domain along the x-axis.
+        @param nx number of rectangular cells along the x-axis.
+        @param ny number of rectangular cells along the y-axis.
+        @param k0_scalar wave number.
+        @param q_scalar scaling for control input in (bi)linear terms.
+        @param u0_dir 1D np.array with two entries that contains the direction
+        vector of the incident wave.
+        @return nothing.
         """
         
         self._xlim = xlim
@@ -118,10 +132,12 @@ class PDE:
         self.solve = memoizer(self._solve)
 
     def _create_mesh_and_spaces(self):
-        """@brief TODO: describe function.
+        """@brief Creates finite-element mesh und (vector) function spaces for
+        the handling of state, control input as well as the components (real and
+        imaginary part) of the state.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return nothing.
         """
         
         pt_bottom_left = np.array([self._xlim[0], self._ylim[0]])
@@ -145,10 +161,11 @@ class PDE:
         self._CG1i, self._CG1i2V_dofmap = self._V_CG1.sub(1).collapse()            
 
     def _create_fem_model(self):
-        """@brief TODO: describe function.
+        """@brief Creates a mass matrix for the inner product of two DG0
+        functions on the PDE mesh.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return nothing.
         """
         
         w = ufl.TrialFunction(self._DG0)
@@ -156,10 +173,11 @@ class PDE:
         self._MDGDG = utility.assemble_csr(fem.form(v_dg0*w*ufl.dx))
 
     def _create_u0(self):
-        """@brief TODO: describe function.
+        """@brief Creates the real and imaginary part of the incident wave u0
+        using the direction vector passed to the constructor.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return Pair of real and imaginary part as ufl expressions.
         """
         
         u0r = ufl.cos(
@@ -173,10 +191,13 @@ class PDE:
         return u0r, u0i
     
     def _assemble_K(self):
-        """@brief TODO: describe function.
+        """@brief Assembles the matrix of the linear part of the PDE involving
+        the state, that is, the variational formulation of the Laplacian minus
+        nominal term scaled with the squared wave number plus Robin boundary
+        condition.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return the assembled matrix in CSR format.
         """
         
         u = ufl.TrialFunction(self._V_CG1)
@@ -195,60 +216,70 @@ class PDE:
 
     @cached_property
     def _k0(self):
-        """@brief TODO: describe function.
+        """@brief Cached property of wave number as fem.Constant object.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return Wave number as fem.Constant object.
         """
         
         return fem.Constant(self._mesh, PETSc.ScalarType(self._k0_scalar))
     
     @cached_property
     def _k02(self):
-        """@brief TODO: describe function.
+        """@brief Cached property of the squared wave number as fem.Constant
+        object.
 
-        @param self TODO.
-        @return TODO.
+
+        @param self Self.
+        @return Squared wave number as fem.Constant object.
         """
         
         return fem.Constant(self._mesh, PETSc.ScalarType(self._k0_scalar**2))
 
     @cached_property
     def _q(self):
-        """@brief TODO: describe function.
+        """@brief Cached property of scaling for control input in (bi)linear
+        terms as fem.Constant object.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return Scaling for control input in (bi)linear terms as fem.Constant
+        object.
         """
         
         return fem.Constant(self._mesh, PETSc.ScalarType(self._q_scalar))
 
     @cached_property
     def _u0(self):
-        """@brief TODO: describe function.
+        """@brief Cached property of pair of real and imaginary part of the
+        incident wave as ufl expressions.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return Pair of real and imaginary part of the incident wave as ufl
+        expressions.
         """
         
         return self._create_u0()
 
     @cached_property
     def _K(self):
-        """@brief TODO: describe function.
+        """@brief Cached property of the matrix of the linear part of the PDE
+        involving the state, that is, the variational formulation of the
+        Laplacian minus nominal term scaled with the squared wave number plus
+        Robin boundary condition.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return The matrix of the linear part in CSR format.
         """
         
         return self._assemble_K()
 
     def _assemble_bilinear_term(self, w):
-        """@brief TODO: describe function.
+        """@brief Assembles the matrix of the bilinear part of the PDE involving
+        state and control for the given control w.
 
-        @param self TODO.
-        @param w TODO.
-        @return TODO.
+        @param self Self.
+        @param w Given control as dolfinx.fem.Function of space DG0.
+        @return The assembled matrix in CSR format.
         """
         
         u = ufl.TrialFunction(self._V_CG1)
@@ -262,11 +293,12 @@ class PDE:
         return utility.assemble_csr(bilinear_term)    
     
     def _assemble_rhs(self, w):
-        """@brief TODO: describe function.
+        """@brief Assembles the vector of the right-hand side of the PDE
+        involving the control and constants only for the given control w.
 
-        @param self TODO.
-        @param w TODO.
-        @return TODO.
+        @param self Self.
+        @param w Given control as dolfinx.fem.Function of space DG0.
+        @return The assembled matrix in CSR format.
         """
         
         v = ufl.TestFunction(self._V_CG1)
@@ -279,11 +311,14 @@ class PDE:
         return utility.assemble_vec(rhs)
 
     def _solve(self, w_dg0_vec):
-        """@brief TODO: describe function.
+        """@brief Solves the Helmholtz equation for the given control input with
+        values given in w_dg0_vec.
 
-        @param self TODO.
-        @param w_dg0_vec TODO.
-        @return TODO.
+        @param self Self.
+        @param w_dg0_vec 1D np.array containing the values of a
+        dolfinx.fem.Function of space DG0.
+        @return Pair of the resulting state vector and the assembled bilinear
+        term (with w fixed to the given values in w_dg0_vec) as CSR matrix.
         """
         
         w = fem.Function(self._DG0)
@@ -295,13 +330,21 @@ class PDE:
         return u_vec, Bw_csr
 
     def solve_adjoint(self, djdu_cg1, u_vcg1, Bw_csr):
-        """@brief TODO: describe function.
+        """@brief Solves the adjoint equation of Helmholtz equation for the
+        given values of the objective differentiated with respect to u 
+        in djdu_cg1 of dolfinx.fem.Function of space V_CG1, the solution to
+        the state equation with values in u_vcg1 of dolfinx.fem.Function of
+        space V_CG1, and the corresponding assembled bilinear form matrix with
+        fixed control w.
 
-        @param self TODO.
-        @param djdu_cg1 TODO.
-        @param u_vcg1 TODO.
-        @param Bw_csr TODO.
-        @return TODO.
+        @param self Self.
+        @param djdu_cg1 1D np.array of values of objective differentiated with
+        respect to u in djdu_cg1 of dolfinx.fem.Function of space V_CG1.
+        @param u_vcg1 1D np.array of values of the solution to the state
+        equation with values in u_vcg1 of dolfinx.fem.Function of space V_CG1.
+        @param Bw_csr Assembled bilinear form matrix with fixed control w.
+        @return 1D np.array of the values of dolfinx.fem.Function of
+        space V_CG1 of the solution to the adjoint equation.
         """
         
         v = ufl.TestFunction(self._V_CG1)
