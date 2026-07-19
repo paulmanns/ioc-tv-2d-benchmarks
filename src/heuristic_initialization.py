@@ -1,5 +1,5 @@
-"""@brief TODO: module documentation.
-
+"""@brief Heuristic initialization of the control function for the SLIP
+algorithm by NLP-based relaxation.
 """
 
 import logging
@@ -10,7 +10,8 @@ from scipy.optimize import fmin_l_bfgs_b
 
 
 class HeuristicInitializer:
-    """@brief TODO: describe class.
+    """@brief Heuristic initializer class that implements the solution of a
+    NLP-based relaxation by the L-BFGS-B algorithm from scipy.
     """
     
     def __init__(self,
@@ -24,20 +25,20 @@ class HeuristicInitializer:
                  wlim,
                  dir_prefix=".",
                  log_level=logging.INFO):
-        """@brief TODO: describe function.
+        """@brief Constructor of the HeuristicInitializer class
 
-        @param self TODO.
-        @param f TODO.
-        @param df TODO.
-        @param fdf TODO.
-        @param alpha TODO.
-        @param rsmooth TODO.
-        @param drsmooth TODO.
-        @param rdrsmooth TODO.
-        @param wlim TODO.
-        @param dir_prefix TODO.
-        @param log_level TODO.
-        @return TODO.
+        @param self Self.
+        @param f handle to the main objective function.
+        @param df handle to the gradient of the main objective function.
+        @param fdf handle to pair of main objective function and its gradient.
+        @param alpha scaling parameter of the total variation regularization.
+        @param rsmooth handle to smoothed regularizer.
+        @param drsmooth handle to the gradient of the smoothed regularizer.
+        @param rdrsmooth handle to pair of smoothed regularizer and its gradient.
+        @param wlim 1D np.array with two entries of control function value limits.
+        @param dir_prefix Directory prefix for logging.
+        @param log_level Logging level.
+        @return nothing.
         """
         
         self._f = f
@@ -51,12 +52,12 @@ class HeuristicInitializer:
         self._setup_logging(dir_prefix, log_level)
 
     def _setup_logging(self, log_dir_prefix, log_level):
-        """@brief TODO: describe function.
+        """@brief Sets up logging for the HeuristicInitializer class.
 
-        @param self TODO.
-        @param log_dir_prefix TODO.
-        @param log_level TODO.
-        @return TODO.
+        @param self Self.
+        @param log_dir_prefix Path prefix for the log file.
+        @param log_level Logging level for the log file.
+        @return nothing.
         """
         
         path = Path.cwd() / log_dir_prefix
@@ -75,32 +76,33 @@ class HeuristicInitializer:
         self._logger.setLevel(log_level)
         self._logger.propagate = False
 
-    def _obj(self, w):
-        """@brief TODO: describe function.
+    def _obj(self, w_vec):
+        """@brief Full objective (main + scaled regularizer) function.
 
-        @param self TODO.
-        @param w TODO.
-        @return TODO.
+        @param self Self.
+        @param w 1D np.array of input control function.
+        @return return pair full objective and its gradient.
         """
         
-        f, df = self._fdf(w)
-        r, dr = self._rdrsmooth(w)
+        f, df = self._fdf(w_vec)
+        r, dr = self._rdrsmooth(w_vec)
         return f + self._alpha * r, df + self._alpha * dr
 
-    def solve_smooth_relaxation(self, w0):
-        """@brief TODO: describe function.
-
-        @param self TODO.
-        @param w0 TODO.
-        @return TODO.
+    def solve_smooth_relaxation(self, w0_vec):
+        """@brief Solves the smooth relaxation using L-BFGS-B with the
+        initial control guess values in w0_vec.
+        
+        @param self Self.
+        @param w0_vec 1D np.array of values of initial control guess.
+        @return 1D np.array of values of final accepted control iterate.
         """
         
-        assert w0.ndim == 1
-        n_w = w0.size
+        assert w0_vec.ndim == 1
+        n_w = w0_vec.size
         self._logger.info("Begin optimizing smooth relaxation.")
         wf, ff, info = fmin_l_bfgs_b(
             func=self._obj,
-            x0=w0,
+            x0=w0_vec,
             fprime=None,
             bounds=[(np.min(self._wlim),np.max(self._wlim)) for i in range(n_w)],
             maxiter=1000,

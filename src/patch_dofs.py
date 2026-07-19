@@ -140,7 +140,7 @@ class RectanglePatchHandler:
     def w_max_l1_differences(self, wlim, w_cell_volumes):
         """@brief s Maximum L1-norm differences of the control
         function per grid cell between two consecutive iterations.
-        This method currently only supports  for DG0 ansatz functions.
+        This method currently only supports DG0 ansatz functions.
 
         @param self Self.
         @param wlim 1D np.array with two entries of control function value limits.
