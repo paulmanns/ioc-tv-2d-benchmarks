@@ -1,27 +1,37 @@
-"""@brief TODO: module documentation.
+"""@brief Implements the exact solution to the control problem from the example
+Exact from the paper
 
+Baraldi, Manns, Moesezahl, and Severitt. "Randomization and performance improvement
+for integer optimal control with total variation regularization" (2026).
 """
 
 from functools import cached_property
 import numpy as np
 from sympy import Piecewise, symbols, sqrt, plot, exp, lambdify, diff
 from sympy.abc import x, y
-# from sympy.vector import divergence, laplacian, gradient
 from sympy.plotting import plot3d
 from sympy.printing import ccode
 
 
 class ExactSolution:
-    """@brief TODO: describe class.
+    """@brief Provides means to compute the data, that is, desired state and
+    right-hand side source term f so that the ball with radius $0.5$ centered
+    at $(1,1)$ is the optimal solution (before discretization) to the control
+    problem in the example Exact from Baraldi, Manns, Moesezahl, and Severitt
+    2026. The implementation is done using sympy expressions and implements the
+    formal derivations and equations from section 4.4.2 in 
+
+    Annika Schiemann. "Integer Optimization with Total Variation Regularization"
+    PhD Thesis, TU Dortmund (2024).
     """
     
     def __init__(self, nu, alpha):
-        """@brief TODO: describe function.
+        """@brief Constructor of the ExactSolution class
 
-        @param self TODO.
-        @param nu TODO.
-        @param alpha TODO.
-        @return TODO.
+        @param self Self.
+        @param nu Scaling coefficient for the Laplacian in the PDE.
+        @param alpha Scaling coefficient for the TV-regularization.
+        @return Nothing.
         """
         
         self._nu = nu
@@ -40,10 +50,14 @@ class ExactSolution:
 
     @cached_property
     def _coeffs(self):
-        """@brief TODO: describe function.
+        """@brief Computes and caches the coefficients for the order 8
+        polynomial that is used for the function $\Psi$; see section 4.4.2 in
+        Schiemann 2024; from the prescribed conditions on the function values
+        and its first three derivatives.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return 1D np.array with 9 entries containing the coefficients of
+        the monomial terms from order 0 to 8.
         """
         
         n = 9
@@ -67,11 +81,12 @@ class ExactSolution:
         return coeffs
 
     def _psi_polynomial(self, x):
-        """@brief TODO: describe function.
+        """@brief Evaluate the polynomial function $\Psi$; see section 4.4.2 in
+        Schiemann 2024; at the given real number x
 
-        @param self TODO.
-        @param x TODO.
-        @return TODO.
+        @param self Self.
+        @param x Real input.
+        @return $\Psi(x)$.
         """
         
         return self._coeffs[0] \
@@ -85,10 +100,11 @@ class ExactSolution:
             + self._coeffs[8]*x**8
     
     def _compute(self):
-        """@brief TODO: describe function.
+        """@brief Computes and stores callable expression (via sympy.lambdify)
+        for the desired state u_d and the source term f.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return Nothing.
         """
         
         plot_graphs = False
@@ -162,20 +178,20 @@ class ExactSolution:
         u_laplacian = diff(u_fun, x, x) + diff(u_fun, y, y)
         u_laplacian_lbd = lambdify([x,y], u_laplacian, "numpy")
 
-        # ud
+        # desired state u_d for tracking-type objective
         ud = u_fun + self._nu * p_laplacian - p
         self._ud_lbd = lambdify([x,y], ud, "numpy")
 
-        # function f
+        # source term f for right-hand side of PDE
         f = -self._nu * u_laplacian + u_fun - w
         self._f_lbd = lambdify([x,y], f, "numpy")
     
     @cached_property
     def f_lbd(self):
-        """@brief TODO: describe function.
+        """@brief Caches the construction of the source term f.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return Callable for the source term f.
         """
         
         if self._f_lbd is None:
@@ -184,10 +200,10 @@ class ExactSolution:
 
     @cached_property
     def ud_lbd(self):
-        """@brief TODO: describe function.
+        """@brief Caches the construction of the desired state u_d.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return Callable for the desired state u_d.
         """
         
         if self._ud_lbd is None:
