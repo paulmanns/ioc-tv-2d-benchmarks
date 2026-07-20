@@ -1,5 +1,8 @@
-"""@brief TODO: module documentation.
+"""@brief Implements the optimization problem information for the example Exact
+from the paper
 
+Baraldi, Manns, Moesezahl, and Severitt." Randomization and performance improvement
+for integer optimal control with total variation regularization. (2026)
 """
 
 import cv2
@@ -11,7 +14,6 @@ from scipy.sparse import eye
 
 from dolfinx import fem
 
-# imports from this package
 import src.exact.pde as pde
 import src.tve as tve
 import src.tvh as tvh
@@ -19,7 +21,11 @@ import src.utility as utility
 import src.exact.es as es
 
 class Opt:
-    """@brief TODO: describe class.
+    """@brief Optimization problem information, implements the attributes and
+    methods that are required by the algorithms. Integrates the different meshes
+    for PDE, control, and TV-regularization. This class / interface
+    implementation is for the example Exact from Baraldi, Manns, Moesezahl,
+    and Severitt 2026.
     """
     
     def __init__(self, 
@@ -32,19 +38,26 @@ class Opt:
                  use_bnd=False,
                  use_fd_check=False,
                  log_level=logging.INFO):
-        """@brief TODO: describe function.
+        """@brief Constructor of OPT object
 
-        @param self TODO.
-        @param nx_fine TODO.
-        @param nu TODO.
-        @param alpha TODO.
-        @param nx_fine_per_coarse TODO.
-        @param dir_prefix TODO.
-        @param use_tvh TODO.
-        @param use_bnd TODO.
-        @param use_fd_check TODO.
-        @param log_level TODO.
-        @return TODO.
+        @param self Self.
+        @param nx_fine Number of square cells in x- and y-direction for the
+        fine grid (tau-grid in terms of Schiemann and Manns 2025).
+        @param nu Scaling coefficient for the Laplacian in the underlying PDE.
+        @param alpha Scaling coefficient for the TV-regularization.
+        @param nx_fine_per_coarse Number of square cells in x- and y-direction
+        of the tau-grid that are combined into one cell of the h-grid, used
+        when use_tvh = True.
+        @param dir_prefix Directory prefix for logging.
+        @param use_tvh Flag indicating if the convergent discretization from
+        Schiemann and Manns 2025 is used.
+        @param use_bnd Flag indicating if a homogeneous Dirichlet boundary
+        condition is used for the TV-regularization term.
+        @param use_fd_check Flag indicating if finite-difference references are
+        computed when the gradient of the main part of the objective is
+        evaluated.
+        @param log_level Logging level.
+        @return Nothing.    
         """
         
         assert nx_fine >= nx_fine_per_coarse
@@ -78,12 +91,12 @@ class Opt:
         self._log_parameters()    
 
     def _setup_logging(self, log_dir_prefix, log_level):
-        """@brief TODO: describe function.
+        """@brief Setup logging for the OPT class.
 
-        @param self TODO.
-        @param log_dir_prefix TODO.
-        @param log_level TODO.
-        @return TODO.
+        @param self Self.
+        @param log_dir_prefix Path prefix for the log file.
+        @param log_level Logging level for the log file.
+        @return Nothing.
         """
         
         path = Path.cwd() / log_dir_prefix
@@ -103,10 +116,11 @@ class Opt:
         self._logger.propagate = False
 
     def _log_parameters(self):
-        """@brief TODO: describe function.
+        """@brief Write the configuration parameters of this OPT instance to
+        the logfile.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return Nothing.
         """
         
         self._logger.info("nxtau = %d" % self._nxtau)
@@ -121,12 +135,13 @@ class Opt:
         self._logger.info("tvh   = %s" % (self._tvh is not None))
 
     def _save_w_normalized_as_png_img(self, w_normalized_vec, fn):
-        """@brief TODO: describe function.
+        """@brief Save given normalized control (to $[0,1]$) to file with given
+        filename as grayscale PNG image.
 
-        @param self TODO.
-        @param w_normalized_vec TODO.
-        @param fn TODO.
-        @return TODO.
+        @param self Self.
+        @param w_normalized_vec 1D np.array of values in [0,1] of DG0 function.
+        @param fn Filename (without suffix) to save the PNG image to.
+        @return Nothing.
         """
         
         path = Path.cwd() / self._dir_prefix
@@ -137,10 +152,12 @@ class Opt:
         cv2.imwrite(str(path), np.rint(img).astype(np.uint8))
 
     def _compute_w_cell_volumes(self):
-        """@brief TODO: describe function.
+        """@brief Compute the cell volumes of the cells of the DG0 control
+        function w.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return 1D np.array of cell volumes in the same order as the values /
+        dofs in the 1D arrays corresponding to DG0 functions.
         """
         
         return np.ravel(np.sum(self._pde._MDGDG @ self._pde_w_dof_map.c2f @ eye(
@@ -149,10 +166,12 @@ class Opt:
 
     @cached_property
     def _ud(self):
-        """@brief TODO: describe function.
+        """@brief Computes and caches the tracked / desired state in the
+        tracking-type objective of the example problem Exact.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return 1D np.array of the computed values of a fem.Function of space
+        self._pde._CG1 (the state space of this example problem).
         """
         
         ud = fem.Function(self._pde._CG1)
@@ -162,52 +181,59 @@ class Opt:
         
     @cached_property
     def _w_img_dof_map(self):
-        """@brief TODO: describe function.
+        """@brief Computes and caches the mapping between dofs of the control
+        space (self.w_space) and pixels in a square image of the same size.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return The computed utility.DG0OnSqrImageDofMap object.
         """
         
         return utility.DG0OnSqrImageDofMap(self.w_space)      
 
     @cached_property
     def _pde_w_dof_map(self):
-        """@brief TODO: describe function.
+        """@brief Computes and caches the mapping between dofs of DG0 functions
+        on the PDE grid and dofs of the control space (self.w_space).
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return The computed utility.DG0DG0DofMap object.
         """
         
         return utility.DG0DG0DofMap(self._pde._DG0, self.w_space)
 
     def _eval_j(self, u):
-        """@brief TODO: describe function.
+        """@brief Evaluates the main part of the objective for given state,
+        that is, $\frac{1}{2}\|u - u_d\|_{L^2(\Omega)}^2$.
 
-        @param self TODO.
-        @param u TODO.
-        @return TODO.
+        @param self Self.
+        @param u 1D np.array of values for dofs of the state of the PDE.
+        @return The computed objective value.
         """
         
         udiff = u - self._ud
         return .5 * udiff.T @ self._pde._MCGCG @ udiff
 
-    # BELOW: external interface, e.g. for trust-region algorithm.
     @cached_property
     def alpha_normalized(self):
-        """@brief TODO: describe function.
+        """@brief Normalized scaling of the total variation to make sure to
+        achieve comparable results when different controls are chosen. Since
+        this problem is defined for binary-valued controls, alpha is just
+        not scaled here.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return alpha.
         """
         
         return self._alpha
     
     @cached_property
     def w_max_l1_difference(self):
-        """@brief TODO: describe function.
+        """@brief The maximum $L^1$-difference between two feasible points.
+        Since this problem uses binary controls, this can be computed as the
+        product of the height and width of the 2D square, computational domain.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return The maximum $L^1$-difference between two feasible points.
         """
         
         return (self._xlim.max() - self._xlim.min()) *\
@@ -215,53 +241,57 @@ class Opt:
     
     @cached_property
     def w_cell_volumes(self):
-        """@brief TODO: describe function.
+        """@brief Cached property of volumes of the cells of control functions.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return 1D np.array of the cell volumes.
         """
         
         return self._compute_w_cell_volumes()
     
     @property
     def w_space(self):
-        """@brief TODO: describe function.
+        """@brief Cached property of the dolfinx function space of the control
+        function, which is self._tve._DG0, that is, DG0 on the fine or tau-grid.
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return The dolfinx.fem.functionspace object.
         """
         
         return self._tve._DG0
 
     @cached_property
     def nw(self):
-        """@brief TODO: describe function.
+        """@brief Number of cells = number of degrees of freedom of the control
+        functions (DG0 on the fine or tau-grid).
 
-        @param self TODO.
-        @return TODO.
+        @param self Self.
+        @return Number of degrees of freedom.
         """
         
         return self._tve._DG0.dofmap.index_map.size_global \
             * self._tve._DG0.dofmap.index_map_bs
 
     def save_w(self, w_vec, fn):
-        """@brief TODO: describe function.
+        """@brief Saves the given control function as a grayscale PNG-image with
+        the given filename.
 
-        @param self TODO.
-        @param w_vec TODO.
-        @param fn TODO.
-        @return TODO.
+        @param self Self.
+        @param w_vec 1D np.array of values for dofs of the control function.
+        @param fn Filename (without suffix) to save the control to.
+        @return Nothing.
         """
         
         self._save_w_normalized_as_png_img(w_vec, fn)
 
     def save_u4w(self, w_vec, fn):
-        """@brief TODO: describe function.
+        """@brief Compute the state for the given control and save it to a
+        grayscale PNG-image with the given filename.
 
-        @param self TODO.
-        @param w_vec TODO.
-        @param fn TODO.
-        @return TODO.
+        @param self Self.
+        @param w_vec 1D np.array of values for dofs of the control function.
+        @param fn Filename (without suffix) to save the state to.
+        @return Nothing.
         """
         
         w_pde_normalized = self._pde_w_dof_map.c2f @ w_vec
@@ -272,11 +302,13 @@ class Opt:
         self._save_w_normalized_as_png_img(u_as_w_vec, fn)
 
     def f(self, w_vec):
-        """@brief TODO: describe function.
+        """@brief Evaluate the main part of the objective for a given control.
+        To do so, the PDE is solved and the the tracking-type objective is
+        computed.
 
-        @param self TODO.
-        @param w_vec TODO.
-        @return TODO.
+        @param self Self.
+        @param w_vec 1D np.array of values for dofs of the control function.
+        @return the objective value.
         """
         
         w_pde_normalized = self._pde_w_dof_map.c2f @ w_vec
@@ -284,11 +316,14 @@ class Opt:
         return self._eval_j(u)
 
     def fu(self, w_vec):
-        """@brief TODO: describe function.
+        """@brief Evaluate the main part of the objective and the state for
+        a given control. To do so, the PDE is solved and the the tracking-type
+        objective is computed.
 
-        @param self TODO.
-        @param w_vec TODO.
-        @return TODO.
+        @param self Self.
+        @param w_vec 1D np.array of values for dofs of the control function.
+        @return Pair of objective value and 1D np.array of values for dofs of
+        the PDE state.
         """
         
         w_pde_normalized = self._pde_w_dof_map.c2f @ w_vec
@@ -296,23 +331,29 @@ class Opt:
         return self._eval_j(u), u
 
     def df(self, w_vec):
-        """@brief TODO: describe function.
+        """@brief Evaluate the gradient of the main part of the objective.
+        To do so, a PDE and an adjoint PDE solve are executed.
 
-        @param self TODO.
-        @param w_vec TODO.
-        @return TODO.
+        @param self Self.
+        @param w_vec 1D np.array of values for dofs of the control function.
+        @return 1D np.array of values for dofs of the gradient
+        (same dofs as control function).
         """
         
         _, g_vec = self.fdf(w_vec, eval_f=False)
         return g_vec
 
     def fdf(self, w_vec, eval_f=True):
-        """@brief TODO: describe function.
+        """@brief  Evaluate gradient and (if eval_f = True) value of the main
+        part of the objective. To do so, a PDE and an adjoint PDE solve 
+        and an evaluation of the tracking-type term are executed.
 
-        @param self TODO.
-        @param w_vec TODO.
-        @param eval_f TODO.
-        @return TODO.
+        @param self Self.
+        @param w_vec 1D np.array of values for dofs of the control function.
+        @param eval_f Flag indicating if the objective value shall be computed.
+        @return Pair of objective value (eval_f = True) or nan (eval_f = False)
+        and 1D np.array of values for dofs of the gradient (same dofs as control
+        function).
         """
         
         w_pde_normalized = self._pde_w_dof_map.c2f @ w_vec
@@ -331,11 +372,15 @@ class Opt:
             return np.nan, g_opt_vec
 
     def reg(self, w_vec):
-        """@brief TODO: describe function.
+        """@brief Evaluates the convergent total variation regularization term
+        $\max\{c^{-1}\TV(w), \TV^h(w)}$ from Schiemann and Manns 2026; see
+        section 3 therein; if eval_tvh = True was passed to the constructor,
+        else only TV(w) is computed and returned (which has anisotropic effects
+        and does not necessarily converge is evaluated.
 
-        @param self TODO.
-        @param w_vec TODO.
-        @return TODO.
+        @param self Self.
+        @param w_vec 1D np.array of values for dofs of the control function.
+        @return The computed value of the total variation regularization term.
         """
         
         return np.max(np.array([
@@ -345,11 +390,12 @@ class Opt:
         ]))
     
     def L1_norm(self, w_vec):
-        """@brief TODO: describe function.
+        """@brief Computes and returns the $L^1$-norm of the given control
+        function.
 
-        @param self TODO.
-        @param w_vec TODO.
-        @return TODO.
+        @param self Self.
+        @param w_vec 1D np.array of values for dofs of the control function.
+        @return The computed $L^1$-norm.
         """
         
         return np.linalg.norm(

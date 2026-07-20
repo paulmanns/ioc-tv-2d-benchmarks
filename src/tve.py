@@ -8,7 +8,6 @@ from functools import cached_property
 from pathlib import Path
 from scipy.sparse import csr_matrix, save_npz
 
-# dolfinx-related imports
 from dolfinx import fem, mesh
 from mpi4py import MPI
 
@@ -33,7 +32,7 @@ class TVe:
         @param ny Number of cells in the y-direction.
         @param dir_prefix Directory prefix for logging.
         @param log_level Logging level.
-        @return nothing.
+        @return Nothing.
         """
         
         assert xlim.size == 2

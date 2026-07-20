@@ -43,14 +43,14 @@ class SLIP:
         Programming) algorithm class.
 
         @param self Self.
-        @param create_trs handle to create the trust-region subproblem solver.
-        @param f handle to the objective function.
-        @param df handle to the gradient of the objective function.
-        @param fdf handle to pair of objective function and its gradient.
-        @param reg handle to the regularization term.
-        @param save_w handle to the function for saving the solution to disk.
-        @param norm handle to the norm function.
-        @param alpha scaling parameter of the total variation regularization.
+        @param create_trs Handle to create the trust-region subproblem solver.
+        @param f Handle to the objective function.
+        @param df Handle to the gradient of the objective function.
+        @param fdf Handle to pair of objective function and its gradient.
+        @param reg Handle to the regularization term.
+        @param save_w Handle to the function for saving the solution to disk.
+        @param norm Handle to the norm function.
+        @param alpha Scaling parameter of the total variation regularization.
         @param Delta_min Smallest allowed trust-region radius before determining
         contraction. This can be set to the volume of the smallest cell of the
         DG0 finite element mesh for the control due to the integrality
@@ -58,17 +58,17 @@ class SLIP:
         @param Delta_max Largest possible trust-region radius. This can be set
         to the volume of the domain times the the difference between maximum and
         minimum possible control values.
-        @param sigma ratio of acceptance for the trust-region step.
-        @param sigma_upper ratio of increase of the trust-region radius for
+        @param sigma Ratio of acceptance for the trust-region step.
+        @param sigma_upper Ratio of increase of the trust-region radius for
         the trust-region step (unless the step is below the reset threshold).
-        @param Delta0_scal fraction of Delta_max that is used as the initial
+        @param Delta0_scal Fraction of Delta_max that is used as the initial
         trust-region radius.
-        @param Delta_reset_scal fraction of Delta_max that is used as the reset
+        @param Delta_reset_scal Fraction of Delta_max that is used as the reset
         trust-region radius.
-        @param max_iter maximum number of iterations.
-        @param dir_prefix directory prefix for logging.
-        @param log_level logging level.
-        @return nothing.
+        @param max_iter Maximum number of outer iterations.
+        @param dir_prefix Directory prefix for logging.
+        @param log_level Logging level.
+        @return Nothing.
         """
         
         self._create_subsolver = create_trs
@@ -96,7 +96,7 @@ class SLIP:
         @param self Self.
         @param log_dir_prefix Path prefix for the log file.
         @param log_level Logging level for the log file.
-        @return nothing.
+        @return Nothing.
         """
         
         path = Path.cwd() / log_dir_prefix
