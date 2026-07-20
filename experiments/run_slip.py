@@ -1,5 +1,23 @@
-"""@brief TODO: module documentation.
+"""@brief Run SLIP experiment with passed command line parameters.
 
+Order of command line parameters is:
+* name of example problem in sys.argv[1]
+* flag use_tvh indicating if the convergent discretization from Schiemann and
+Manns 2025 is used in sys.argv[2]
+* flag tvh_lazy indicating if the TVH term is computed using a lazy constraint
+callback mechanism in sys.argv[3]
+* flag cuts indicating if cutting planes are used to improve the LP relaxations
+of the subproblems in sys.argv[4]
+* flag early_termination indicating if the subproblem solver may terminate
+early in sys.argv[5]
+* flag heuristic_ini indicating if an NLP-&-rounding-based heuristic is used
+to provide an initial guess for SLIP in sys.argv[6]
+* flag heuristic_ini_reg smoothing parameter for the TV-term in the
+NLP-&-rounding-based heuristic in sys.argv[7] (unused if the previous param is
+False)
+* flag save_ctrls indicating if the dof values of accepted control function
+iterates shall be saved to the disk in npy-files sys.argv[8]
+* max_iter containing the maximum number of outer iterations in sys.argv[9]
 """
 
 import importlib
@@ -15,16 +33,19 @@ import src.create_trs as create_trs
 
 
 def get_optlib(name):
-    """@brief TODO: describe function.
+    """@brief Import the module containing the OPT class containing the
+    optimization problem information for the example problem
+    specified by the parameter name. The class muss be present in
+    src/name/opt.py
 
-    @param name TODO.
-    @return TODO.
+    @param name Name of the example problem.
+    @return The imported module.
     """
     
     return importlib.import_module("src.%s.opt" % name)
 
 
-def run_holistic(
+def run_slip(
         name,
         use_tvh=True,
         tvh_lazy=True,
@@ -35,18 +56,26 @@ def run_holistic(
         save_ctrls=False,
         max_iter=20,
     ):
-    """@brief TODO: describe function.
+    """@brief Prepares and runs the execution of SLIP with the specified
+    parameters.
 
-    @param name TODO.
-    @param use_tvh TODO.
-    @param tvh_lazy TODO.
-    @param cuts TODO.
-    @param early_termination TODO.
-    @param heuristic_ini TODO.
-    @param heuristic_ini_reg TODO.
-    @param save_ctrls TODO.
-    @param max_iter TODO.
-    @return TODO.
+    @param name Name of the example problem.
+    @param use_tvh Flag indicating if the convergent discretization from
+    Schiemann and Manns 2025 is to discretize the total variation term.
+    @param tvh_lazy Flag indicating if the TVH term is computed using a lazy
+    constraint callback mechanism in the subproblem solver.
+    @param cuts Flag indicating if cutting planes are used to improve the LP
+    relaxations of the subproblems.
+    @param early_termination Flag indicating if the subproblem solver may
+    terminate early.
+    @param heuristic_ini Flag indicating if an NLP-&-rounding-based heuristic is
+    used to provide an initial guess for SLIP.
+    @param heuristic_ini_reg Smoothing parameter for the TV-term in the
+    NLP-&-rounding-based heuristic.
+    @param save_ctrls Flag indicating if the dof values of accepted control
+    function iterates shall be saved to the disk in npy-files.
+    @param max_iter The maximum number of outer iterations for SLIP.
+    @return Nothing.
     """
     
     np.random.seed(25092025)
@@ -108,7 +137,7 @@ if __name__=="__main__":
     heuristic_ini_reg = float(sys.argv[7]) if len(sys.argv) > 7 else 1e-2
     save_ctrls = bool(int(sys.argv[8])) if len(sys.argv) > 8 else False
     max_iter = int(sys.argv[9]) if len(sys.argv) > 9 else 20
-    run_holistic(
+    run_slip(
         name=name,
         use_tvh=use_tvh,
         tvh_lazy=tvh_lazy,

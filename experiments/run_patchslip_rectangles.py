@@ -1,5 +1,26 @@
-"""@brief TODO: module documentation.
+"""@brief Run Patch-SLIP experiment with passed command line parameters using
+a rectangular npx-by-npy patch layout.
 
+Order of command line parameters is:
+* name of example problem in sys.argv[1]
+* number of patch rectangles in x-direction in sys.argv[2]
+* number of patch rectangles in y-direction in sys.argv[3]
+* overlap of patches in x-direction in sys.argv[4]
+* overlap of patches in y-direction in sys.argv[5]
+* flag indicating if the convergent discretization from Schiemann and Manns 2025
+is used in sys.argv[6]
+* flag indicating if the TVH term is computed using a lazy constrain callback
+mechanism in sys.argv[7]
+* flag indicating if cutting planes are used to improve the LP relaxations of
+the subproblems in sys.argv[8]
+* flag indicating if the subproblem solver may terminate early in sys.argv[9]
+* flag heuristic_ini indicating if an NLP-&-rounding-based heuristic is used
+to provide an initial guess for SLIP in sys.argv[10]
+* smoothing parameter for the TV-term in the NLP-&-rounding-based heuristic in
+sys.argv[11] (unused if the previous param is False)
+* flag save_ctrls indicating if the dof values of accepted control function
+iterates shall be saved to the disk in npy-files sys.argv[12]
+* the maximum number of outer iterations in sys.argv[13]
 """
 
 import importlib
@@ -10,23 +31,26 @@ import sys
 from functools import partial
 
 import src.utility as utility
-import src.randpatch_slip as slip
+import src.patch_slip as slip
 import src.patch_dofs as pd
 import src.create_hi as create_hi
 import src.create_trs as create_trs
 
 
 def get_optlib(name):
-    """@brief TODO: describe function.
+    """@brief Import the module containing the OPT class containing the
+    optimization problem information for the example problem
+    specified by the parameter name. The class muss be present in
+    src/name/opt.py
 
-    @param name TODO.
-    @return TODO.
+    @param name Name of the example problem.
+    @return The imported module.
     """
     
     return importlib.import_module("src.%s.opt" % name)
 
 
-def run_patches_rectangular_random(
+def run_patches_rectangular(
         name,
         npx=2,
         npy=2,
@@ -41,26 +65,34 @@ def run_patches_rectangular_random(
         save_ctrls=False,
         max_iter=20,
     ):
-    """@brief TODO: describe function.
+    """@brief Prepares and runs the execution of Patch-SLIP with the specified
+    parameters.
 
-    @param name TODO.
-    @param npx TODO.
-    @param npy TODO.
-    @param overlapx TODO.
-    @param overlapy TODO.
-    @param use_tvh TODO.
-    @param tvh_lazy TODO.
-    @param cuts TODO.
-    @param early_termination TODO.
-    @param heuristic_ini TODO.
-    @param heuristic_ini_reg TODO.
-    @param save_ctrls TODO.
-    @param max_iter TODO.
-    @return TODO.
+    @param name Name of the example problem.
+    @param npx Number of patch rectangles in x-direction.
+    @param npy Number of patch rectangles in y-direction.
+    @param overlapx Overlap of patches in x-direction.
+    @param overlapy Overlap of patches in y-direction.
+    @param use_tvh Flag indicating if the convergent discretization from
+    Schiemann and Manns 2025 is to discretize the total variation term.
+    @param tvh_lazy Flag indicating if the TVH term is computed using a lazy
+    constraint callback mechanism in the subproblem solver.
+    @param cuts Flag indicating if cutting planes are used to improve the LP
+    relaxations of the subproblems.
+    @param early_termination Flag indicating if the subproblem solver may
+    terminate early.
+    @param heuristic_ini Flag indicating if an NLP-&-rounding-based heuristic is
+    used to provide an initial guess for SLIP.
+    @param heuristic_ini_reg Smoothing parameter for the TV-term in the
+    NLP-&-rounding-based heuristic.
+    @param save_ctrls Flag indicating if the dof values of accepted control
+    function iterates shall be saved to the disk in npy-files.
+    @param max_iter The maximum number of outer iterations for SLIP.
+    @return Nothing.
     """
     
     np.random.seed(25092025)
-    dir_prefix = "%s__%d_%d__%d_%d_%d_%d_%d_random" % (
+    dir_prefix = "%s__%d_%d__%d_%d_%d_%d_%d" % (
         name,
         np.int32(npx),
         np.int32(npy),
@@ -88,7 +120,7 @@ def run_patches_rectangular_random(
     )
     w_max_l1_differences = np.ravel(
             rpc.w_max_l1_differences(opt._wlim, opt.w_cell_volumes))     
-    slip_ = slip.RandomPatchSLIP(
+    slip_ = slip.PatchSLIP(
         create_trs_,
         rpc.npatches,
         list(itertools.chain(*rpc.dof_subset_mat)),
@@ -136,7 +168,7 @@ if __name__=="__main__":
     heuristic_ini_reg = float(sys.argv[11]) if len(sys.argv) > 11 else 1e-2
     save_ctrls = bool(int(sys.argv[12])) if len(sys.argv) > 12 else False
     max_iter = int(sys.argv[13]) if len(sys.argv) > 13 else 20
-    run_patches_rectangular_random(
+    run_patches_rectangular(
         name=name,
         npx=npx,
         npy=npy,
