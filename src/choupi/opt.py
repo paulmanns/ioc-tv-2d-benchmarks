@@ -339,8 +339,8 @@ class Opt:
     
     @property
     def w_space(self):
-        """@brief Cached property of the dolfinx function space of the control
-        function, which is self._tve._DG0, that is, DG0 on the fine or tau-grid.
+        """@brief The dolfinx function space of the control function, which is
+        self._tve._DG0, that is, DG0 on the fine or tau-grid.
 
         @param self Self.
         @return The dolfinx.fem.functionspace object.
