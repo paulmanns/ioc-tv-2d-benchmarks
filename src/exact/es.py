@@ -51,7 +51,7 @@ class ExactSolution:
     @cached_property
     def _coeffs(self):
         """@brief Computes and caches the coefficients for the order 8
-        polynomial that is used for the function $\Psi$; see section 4.4.2 in
+        polynomial that is used for the function $\\Psi$; see section 4.4.2 in
         Schiemann 2024; from the prescribed conditions on the function values
         and its first three derivatives.
 
@@ -81,12 +81,12 @@ class ExactSolution:
         return coeffs
 
     def _psi_polynomial(self, x):
-        """@brief Evaluate the polynomial function $\Psi$; see section 4.4.2 in
+        """@brief Evaluate the polynomial function $\\Psi$; see section 4.4.2 in
         Schiemann 2024; at the given real number x
 
         @param self Self.
         @param x Real input.
-        @return $\Psi(x)$.
+        @return $\\Psi(x)$.
         """
         
         return self._coeffs[0] \

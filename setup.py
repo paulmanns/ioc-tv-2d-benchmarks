@@ -1,5 +1,4 @@
-"""@brief TODO: module documentation.
-
+"""@brief Setup file.
 """
 
 # Available at setup time due to pyproject.toml

@@ -1,5 +1,5 @@
 """@brief Total Variation smoothing (TVs) Module that implements a Huber
-smoothing of the Euclidean norm in \int_{\Omega} \|\nabla f\| for DG0
+smoothing of the Euclidean norm in $\\int_{\\Omega} \\|\\nabla f\\|$ for DG0
 functions.
 """
 
@@ -14,8 +14,8 @@ from mpi4py import MPI
 
 class TVs:
     """@brief Implements a Huber smoothing of the Euclidean norm in 
-    \int_{\Omega} \|\nabla f\| ; see appendix of Chambolle, Tan, and Vaiter
-    2017. Accelerated alternating descent methods for Dykstra-like problems.
+    $\\int_{\\Omega} \\|\\nabla f\\|$; see appendix of Chambolle, Tan, and
+    Vaiter 2017. Accelerated alternating descent methods for Dykstra-like problems.
     Journal of Mathematical Imaging and Vision, 59:481–497, 2017.
     
     Adjustments are necessary here to be able to use a piecewise constant f.
@@ -53,9 +53,9 @@ class TVs:
     def _create_centered_fd_stencil(self):
         """@brief creates a centered finite difference stencil for the gradient
         in the (Huber-regularized) TV regularization when written as
-        \int_\Omega huber_\varepsilon(\nabla f), where huber_\varepsilon is
-        the Huber regularization of the Euclidean norm with smoothing
-        parameter \varepsilon.
+        $\\int_{\\Omega} huber_{\varepsilon}(\\nabla f)$, where
+        $huber_{\\varepsilon}$ is the Huber regularization of the Euclidean norm
+        with smoothing parameter $\\varepsilon$.
 
         @param self Self.
         @return the centered finite difference stencil, the mesh size h, and
@@ -204,36 +204,36 @@ class TVs:
         
         return self._create_centered_fd_stencil()
 
-    def _huber(self, vec, epsilon):
+    def _huber(self, f_vec, epsilon):
         """@brief computes huber_\varepsilon(f), where
         huber_\varepsilon is the Huber regularization of the absolute value with
         smoothing parameter \varepsilon and f is a piecewise constant
-        function with values stored in vec. Computation is done elementwise.
+        function. Computation is done elementwise.
 
         @param self Self.
-        @param vec 1D np.array of values for the function f.
+        @param f_vec 1D np.array of values for the function f.
         @param epsilon smoothing parameter.
         @return huber_\varepsilon(f).
         """
         
-        rv, _ = self._hdh(vec, epsilon, True, False)
+        rv, _ = self._hdh(f_vec, epsilon, True, False)
         return rv
 
-    def _dhuber(self, vec, epsilon):
-        """@brief Computes the derivative of \huber_\varepsilon(f) with respect
-        to f / vec, where huber_\varepsilon is the Huber regularization of the
-        absolute value with smoothing parameter \varepsilon and f is a piecewise
-        constant function with values stored in vec. Computation is done
-        elementwise.
+    def _dhuber(self, f_vec, epsilon):
+        """@brief Computes the derivative of $huber_{\\varepsilon}(f)$ with
+        respect to f / vec, where $huber_{\\varepsilon}$ is the Huber
+        regularization of the absolute value with smoothing parameter
+        $\\varepsilon$ and f is a piecewise constant function. Computation is
+        done elementwise.
 
         @param self Self.
-        @param vec 1D np.array of values for the function f.
+        @param f_vec 1D np.array of values for the function f.
         @param epsilon smoothing parameter.
-        @return the derivative of \int_\Omega huber_\varepsilon(f)
+        @return the derivative of $\\int_{\\Omega} huber_{\\varepsilon}(f)$
         with respect to f / vec.
         """
         
-        _, rv = self._hdh(vec, epsilon, False, True)
+        _, rv = self._hdh(f_vec, epsilon, False, True)
         return rv
     
     def _hdh(self, vec, epsilon, compute_nom=True, compute_der=True):
@@ -271,10 +271,11 @@ class TVs:
 
     def rsmooth(self, w_vec):
         """@brief Computes the smoothed regularizer
-        \int_\Omega huber_\varepsilon(\nabla_{FD} w), where \nabla_{FD} w is the
-        central finite difference approximation of the gradient of w stored
-        in w_vec and huber_\varepsilon is the Huber regularization of the
-        Euclidean norm with smoothing parameter \varepsilon.
+        $\\int_{\\Omega} huber_{\\varepsilon}(\\nabla_{FD} w)$, where
+        $\\nabla_{FD} w$ is the central finite difference approximation of the
+        gradient of w stored in w_vec and $huber_{\\varepsilon}$ is the Huber
+        regularization of the Euclidean norm with smoothing parameter
+        $\\varepsilon$.
 
         @param self Self.
         @param w_vec 1D np.array of values for the function w.
@@ -286,10 +287,11 @@ class TVs:
 
     def drsmooth(self, w_vec):
         """@brief Computes the derivative of the smoothed regularizer
-        \int_\Omega huber_\varepsilon(\nabla_{FD} w), where \nabla_{FD} w is the
-        central finite difference approximation of the gradient of w stored
-        in w_vec and huber_\varepsilon is the Huber regularization of the
-        Euclidean norm with smoothing parameter \varepsilon.
+        $\\int_{\\Omega} huber_{\\varepsilon}(\\nabla_{FD} w)$, where
+        $\\nabla_{FD} w$ is the central finite difference approximation of the
+        gradient of w stored in w_vec and $huber_{\\varepsilon}$ is the Huber
+        regularization of the Euclidean norm with smoothing parameter
+        $\\varepsilon$.
 
         @param self Self.
         @param w_vec 1D np.array of values for the function w.
@@ -301,11 +303,11 @@ class TVs:
     
     def rdrsmooth(self, w_vec, compute_nom=True, compute_der=True):
         """@brief Computes nominal value and derivative of the smoothed
-        regularizer \int_\Omega huber_\varepsilon(\nabla_{FD} w), where
-        \nabla_{FD} w is the central finite difference approximation of the
-        gradient of w stored in w_vec and huber_\varepsilon is the Huber
-        regularization of the Euclidean norm with smoothing parameter
-        \varepsilon.
+        regularizer $\\int_{\\Omega} huber_{\\varepsilon}(\\nabla_{FD} w)$,
+        where $\\nabla_{FD} w$ is the central finite difference approximation
+        of the gradient of w stored in w_vec and $huber_{\\varepsilon}$ is the
+        Huber regularization of the Euclidean norm with smoothing parameter
+        $\\varepsilon$.
         
         @param self Self.
         @param w_vec 1D np.array of values for the function w.

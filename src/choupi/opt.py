@@ -293,7 +293,7 @@ class Opt:
 
     def _eval_j(self, u):
         """@brief Evaluates the main part of the objective for given state,
-        that is, $\frac{1}{2}\|u - u_d\|_{L^2(\Omega)}^2$.
+        that is, $\\frac{1}{2}\\|u - u_d\\|_{L^2(\\Omega)}^2$.
 
         @param self Self.
         @param u 1D np.array of values for dofs of the state of the PDE.
@@ -309,7 +309,7 @@ class Opt:
         achieve comparable results when different controls are chosen.
 
         @param self Self.
-        @return alpha scaled by $1/(\max\{wlim\} - \min\{wlim\})$. 
+        @return alpha scaled by $1/(\\max\\{wlim\\} - \\min\\{wlim\\})$. 
         """
         
         return self._alpha * self._w_scal
@@ -318,7 +318,7 @@ class Opt:
     def w_max_l1_difference(self):
         """@brief The maximum $L^1$-difference between two feasible points.
         This can be computed as the product of the height and width of the 2D
-        computational domain times $(\max\{wlim\} - \min\{wlim\})$
+        computational domain times $(\\max\\{wlim\\} - \\min\\{wlim\\})$
 
         @param self Self.
         @return The maximum $L^1$-difference between two feasible points.
@@ -461,9 +461,9 @@ class Opt:
 
     def reg(self, w_vec):
         """@brief Evaluates the convergent total variation regularization term
-        $\max\{c^{-1}\TV(w), \TV^h(w)}$ from Schiemann and Manns 2026; see
+        $\\max\\{c^{-1}\\TV(w), \\TV^h(w)\\}$ from Schiemann and Manns 2026; see
         section 3 therein; if eval_tvh = True was passed to the constructor,
-        else only TV(w) is computed and returned (which has anisotropic effects
+        else only $\\TV(w)$ is computed and returned (which has anisotropic effects
         and does not necessarily converge is evaluated.
 
         @param self Self.

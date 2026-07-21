@@ -134,7 +134,7 @@ class TVh:
 
     def _create_MDGRT(self):
         """@brief Creates the matrix MDGRT in CSR format that implements
-        \int_\Omega w \div \phi so that a np.array with the dofs of the DG0
+        $\\int_\\Omega w \\div \\phi$ so that a np.array with the dofs of the DG0
         function on the h-grid can be multiplied from the left and a np.array
         with the dofs of the RT0 function on the h-grid can be multiplied from
         the right.
@@ -153,8 +153,8 @@ class TVh:
         """@brief Creates a Gurobi model for a quadratically constrained linear
         program (QCLP) to compute a TVh-maximizing dual vector field phi in RT0 for
         the given w in DG0, that is, a phi that maximizes
-        \int_\Omega w \div \phi subject to quadratic constraints that ensure
-        sup_x \|phi(x)\| <= 1 .
+        $\\int_\\Omega w \\div \\phi$ subject to quadratic constraints that ensure
+        $\\sup_x \\|phi(x)\\| <= 1$.
 
         @param self Self.
         @return the assembled Gurobi model and the decision variables for phi.

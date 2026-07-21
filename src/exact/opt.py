@@ -203,7 +203,7 @@ class Opt:
 
     def _eval_j(self, u):
         """@brief Evaluates the main part of the objective for given state,
-        that is, $\frac{1}{2}\|u - u_d\|_{L^2(\Omega)}^2$.
+        that is, $\\frac{1}{2}\\|u - u_d\\|_{L^2(\\Omega)}^2$.
 
         @param self Self.
         @param u 1D np.array of values for dofs of the state of the PDE.
@@ -373,10 +373,10 @@ class Opt:
 
     def reg(self, w_vec):
         """@brief Evaluates the convergent total variation regularization term
-        $\max\{c^{-1}\TV(w), \TV^h(w)}$ from Schiemann and Manns 2026; see
+        $\\max\\{c^{-1}\\TV(w), \\TV^h(w)\\}$ from Schiemann and Manns 2026; see
         section 3 therein; if eval_tvh = True was passed to the constructor,
-        else only TV(w) is computed and returned (which has anisotropic effects
-        and does not necessarily converge is evaluated.
+        else only $\\TV(w)$ is computed and returned (which has anisotropic
+        effects and does not necessarily converge is evaluated.
 
         @param self Self.
         @param w_vec 1D np.array of values for dofs of the control function.
