@@ -205,6 +205,7 @@ class PatchSLIP:
             Delta0_scal=2**-3,
             Delta_reset_scal=2**-10,
             max_iter=4096,
+            only_use_greedy_step=False,
             dir_prefix=".",
             log_level=logging.INFO
         ):
@@ -268,6 +269,7 @@ class PatchSLIP:
         self._Delta0_scal = Delta0_scal
         self._Delta_reset_scal = Delta_reset_scal
         self._max_iter = max_iter
+        self._only_use_greedy_step = only_use_greedy_step
         self._dir_prefix = dir_prefix
         self._log_level = log_level
         self._setup_logging(dir_prefix, log_level)
@@ -481,7 +483,8 @@ class PatchSLIP:
             
             dacc_vec = np.zeros_like(wn_vec)
             nacc = 0
-            while not admissible_set.empty():
+            while not admissible_set.empty() \
+                    and ((not self._only_use_greedy_step) or nacc == 0):
                 k, pid = admissible_set.argmax_ared()
                 d_vec_tmp = self.combine_update(
                     dacc_vec, admissible_set.d(k, pid)

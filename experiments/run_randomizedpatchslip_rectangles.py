@@ -120,7 +120,7 @@ def run_patches_rectangular_random(
     )
     w_max_l1_differences = np.ravel(
             rpc.w_max_l1_differences(opt._wlim, opt.w_cell_volumes))     
-    slip_ = slip.RandomPatchSLIP(
+    randpatchslip_ = slip.RandomPatchSLIP(
         create_trs_,
         rpc.npatches,
         list(itertools.chain(*rpc.dof_subset_mat)),
@@ -149,7 +149,7 @@ def run_patches_rectangular_random(
     if w0_heuristic is not None:
         w0[:] = utility.make_w_integer_in_limits(w0_heuristic, opt._wlim)
 
-    slip_.optimize(w0)
+    randpatchslip_.optimize(w0)
     utility.clear_loggers(dir_prefix)
 
 
