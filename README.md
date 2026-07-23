@@ -7,15 +7,17 @@ for integer optimal control with total variation regularization." (2026)
 
 # Requirements / working configuration
 * Software
-** GIT
 ** python 3.12
 ** Gurobi 11.0.0 with gurobipy
 ** dolfinx 0.9
 
+* Python packages
+** pybind11
+** imageio
+** importlib-resources
 
-# Installation of module and pybinded C++ module for cutting planes
+# Installation of pybinded C++ module for cutting planes
 ** python setup.py install
-
 
 # Bash commands to run experiments for section 4 in [1]
 
