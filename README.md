@@ -22,7 +22,9 @@ improvement for integer optimal control with total variation regularization."
 
 # Installation of pybinded C++ module for cutting planes
 
-`python setup.py install`
+```
+python setup.py install
+```
 
 # Bash commands to run experiments for section 4 in [1]
 
@@ -44,7 +46,8 @@ done
 
 ## Test configuration 2
 
-```for gs in 0 1; do
+```
+for gs in 0 1; do
     for name in ad choupi exact helmholtz; do
         python -m experiments.run_slip "$name" 1 1 1 1 1 0.01 0 1000
         python -m experiments.run_slip "$name" 1 1 1 1 0 0.01 0 1000
@@ -55,12 +58,14 @@ done
         python -m experiments.run_slip "$name" 1 0 0 1 1 0.01 0 1000
         python -m experiments.run_slip "$name" 1 0 0 1 0 0.01 0 1000
     done
-done```
+done
+```
 
 
 # Bash commands to run the additional experiments for section 5 in [1]
 
-```for gs in 0 1; do
+```
+for gs in 0 1; do
     for name in ad choupi helmholtz; do
         python -m experiments.run_patchslip_rectangles "$name" 1 4 0.1 0.1 "$gs" 1 1 1 1 1 0.01 0 1000
         python -m experiments.run_patchslip_rectangles "$name" 2 2 0.1 0.1 "$gs" 1 1 1 1 1 0.01 0 1000
@@ -73,12 +78,15 @@ done```
     python -m experiments.run_patchslip_rectangles exact 3 3 0.2 0.2 "$gs" 1 1 1 1 0 0.01 0 1000
     python -m experiments.run_patchslip_rectangles exact 4 1 0.2 0.2 "$gs" 1 1 1 1 0 0.01 0 1000
     python -m experiments.run_patchslip_rectangles exact 4 4 0.2 0.2 "$gs" 1 1 1 1 0 0.01 0 1000
-done```
+done
+```
 
 
 # Bash code to run the additional  experiments for section 6 in [1]
 
-```python -m experiments.run_randomizedpatchslip_rectangles ad 1 4 0.1 0.1 1 1 1 1 1 0.01 0 1000
+```
+python -m experiments.run_randomizedpatchslip_rectangles ad 1 4 0.1 0.1 1 1 1 1 1 0.01 0 1000
 python -m experiments.run_randomizedpatchslip_rectangles exact 3 3 0.2 0.2 1 1 1 1 0 0.01 0 1000
 python -m experiments.run_randomizedpatchslip_rectangles choupi 4 1 0.1 0.1 1 1 1 1 1 0.01 0 1000
-python -m experiments.run_randomizedpatchslip_rectangles helmholtz 4 1 0.1 0.1 1 1 1 1 1 0.01 0 1000```
+python -m experiments.run_randomizedpatchslip_rectangles helmholtz 4 1 0.1 0.1 1 1 1 1 1 0.01 0 1000
+```
