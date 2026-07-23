@@ -13,7 +13,7 @@ classifiers = [
     "Programming Language :: Python :: 3",
     "Operating System :: OS Independent",
 ]
-dependencies = ["opencv-python", "numpy", "scipy", "sympy", "pathlib"]
+dependencies = ["opencv-python", "numpy", "scipy", "sympy", "pathlib", "pybind11", "imageio", "importlib-resources"]
 
 [project.urls]
 Homepage = "https://github.com/paulmanns/ioc-tv-2d-benchmarks"
