@@ -28,8 +28,8 @@ improvement for integer optimal control with total variation regularization."
 
 ## Test configuration 1
 
-```for name in ad choupi exact helmholtz; do
-    python -m experiments.run_slip "$name" 1 1 1 1 0 0.01 0 20
+```for name in ad choupi exact helmholtz; do```
+```    python -m experiments.run_slip "$name" 1 1 1 1 0 0.01 0 20```
     python -m experiments.run_slip "$name" 1 1 1 0 0 0.01 0 20
     python -m experiments.run_slip "$name" 1 1 0 1 0 0.01 0 20
     python -m experiments.run_slip "$name" 1 1 0 0 0 0.01 0 20
