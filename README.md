@@ -21,7 +21,8 @@ improvement for integer optimal control with total variation regularization."
 * importlib-resources
 
 # Installation of pybinded C++ module for cutting planes
-** python setup.py install
+
+> python setup.py install
 
 # Bash commands to run experiments for section 4 in [1]
 
