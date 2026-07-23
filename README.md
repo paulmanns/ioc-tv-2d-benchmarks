@@ -1,9 +1,10 @@
 # ioc-tv-2d-benchmarks
-Benchmark problems and SLIP, Patch-SLIP, Randomized-Patch-SLIP algorithms for integer
-optimal control in 2D with TV regularization from 
+Benchmark problems and the algorithms SLIP, Patch-SLIP, and Randomized-Patch-
+SLIP algorithms for integer optimal control in 2D with TV-regularization from 
 
-[1] Baraldi, Manns, Moesezahl, and Severitt. "Randomization and performance improvement
-for integer optimal control with total variation regularization." (2026)
+[1] Baraldi, Manns, Moesezahl, and Severitt. "Randomization and performance
+improvement for integer optimal control with total variation regularization."
+(2026)
 
 # Requirements / working configuration
 * Software
