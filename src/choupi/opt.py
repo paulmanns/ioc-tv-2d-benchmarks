@@ -28,7 +28,7 @@ class Opt:
     """
     
     def __init__(self, 
-                 nx_fine=64, 
+                 nx_fine=128, 
                  nu=1e-3,
                  alpha=1e-3,
                  nx_fine_per_coarse=4,                 
