@@ -169,9 +169,6 @@ class RT0RectangleDofMap:
         dofs = np.zeros((n_facets,), dtype=np.int32)
         facets = np.arange(n_facets, dtype=np.int32)
         for i in range(n_facets):
-            print(fem.locate_dofs_topological(
-                RT0, facet_dim, entities=np.array([i])
-            ))
             dofs[i] = fem.locate_dofs_topological(
                 RT0, facet_dim, entities=np.array([i])
             )
