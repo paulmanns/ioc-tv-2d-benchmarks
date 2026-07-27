@@ -161,7 +161,7 @@ map<pair<int,int>, double> calc_weights(int nodecount2,const std::vector<int>&  
     }
     // Randomness for Breadth-first-search  
     auto rng = std::default_random_engine {};
-    rng.seed(25092025); 
+    rng.seed(1u); 
     queue<int>evenqueue;
     queue<int>oddqueue;
     /* 
