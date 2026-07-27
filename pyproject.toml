@@ -13,11 +13,23 @@ classifiers = [
     "Programming Language :: Python :: 3",
     "Operating System :: OS Independent",
 ]
-dependencies = ["opencv-python", "numpy", "scipy", "sympy", "pathlib", "pybind11", "imageio", "importlib-resources"]
+dependencies = ["opencv-python", 
+                "numpy", 
+								"scipy", 
+								"sympy", 
+								"pathlib", 
+								"pybind11", 
+								"imageio", 
+								"importlib-resources",
+							  ]
 
 [project.urls]
 Homepage = "https://github.com/paulmanns/ioc-tv-2d-benchmarks"
 
 [build-system]
-requires = ["setuptools", "pybind11"]
+requires = ["setuptools>=74.1", 
+            "wheel",
+            "pybind11"]
 build-backend = "setuptools.build_meta"
+
+

@@ -20,10 +20,16 @@ improvement for integer optimal control with total variation regularization."
 * imageio
 * importlib-resources
 
-# Installation of pybinded C++ module for cutting planes
+# Installation with Conda 
 
 ```
-python setup.py install
+conda create -n ioc-tv
+conda activate ioc-tv
+
+conda install -c conda-forge python=3.12 fenics-dolfinx=0.9.0
+pip install -e .
+
+python -m pip install gurobipy=11.0.0
 ```
 
 # Bash commands to run experiments for section 4 in [1]
