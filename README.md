@@ -13,7 +13,7 @@ improvement for integer optimal control with total variation regularization."
 * python 3.12
 * Gurobi 11.0.0 with gurobipy
 * dolfinx 0.9
-* numpy 2.4
+* numpy <= 2.4
 
 **Python packages**
 
