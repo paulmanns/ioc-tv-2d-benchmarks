@@ -296,7 +296,7 @@ map<pair<int,int>, double> calc_weights(int nodecount2,const std::vector<int>&  
 						// Store undirected edge using sorted endpoint order. 
             int mymin = min(current,prevvec[current]);
             int mymax = max(current,prevvec[current]);
-            if (Delta+currlvl>currlvl) {  
+            if (Delta > 0) {  
                 if (currlvl >1) {
                     addcost[make_pair(mymin,mymax)] =  addcost[make_pair(mymin,mymax)] + children[current];
                 } else {// Subtrace 1 for edges adjacent to root. 
