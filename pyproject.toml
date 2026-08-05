@@ -1,0 +1,35 @@
+[project]
+name = "ioc-tv-2d-benchmarks"
+version = "0.0.1"
+authors = [
+  { name="Paul Manns", email="paul.manns@tu-dortmund.de" },
+  { name="Robert J Baraldi", email="rjbaral@sandia.gov" },
+  { name="Marvin Severitt", email="marvin.severitt@tu-dortmund.de" },
+]
+description = "Benchmark problems and SLIP, Patch-SLIP, Randomized-Patch-SLIP algorithms for integer optimal control in 2D with TV regularization from Baraldi, Manns, Moesezahl, and Severitt. Randomization and performance improvement for integer optimal control with total variation regularization. (2026)"
+readme = "README.md"
+requires-python = ">=3.12"
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+]
+dependencies = ["opencv-python", 
+                "numpy", 
+								"scipy", 
+								"sympy", 
+								"pathlib", 
+								"pybind11", 
+								"imageio", 
+								"importlib-resources",
+							  ]
+
+[project.urls]
+Homepage = "https://github.com/paulmanns/ioc-tv-2d-benchmarks"
+
+[build-system]
+requires = ["setuptools>=74.1", 
+            "wheel",
+            "pybind11"]
+build-backend = "setuptools.build_meta"
+
+
