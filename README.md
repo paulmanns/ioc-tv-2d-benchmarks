@@ -13,6 +13,7 @@ improvement for integer optimal control with total variation regularization."
 * python 3.12
 * Gurobi 11.0.0 with gurobipy
 * dolfinx 0.9
+* numpy 2.4
 
 **Python packages**
 
@@ -26,10 +27,11 @@ improvement for integer optimal control with total variation regularization."
 conda create -n ioc-tv
 conda activate ioc-tv
 
+conda install numpy=2.4
 conda install -c conda-forge python=3.12 fenics-dolfinx=0.9.0
 pip install -e .
 
-python -m pip install gurobipy=11.0.0
+python -m pip install gurobipy==11.0.0
 ```
 
 # Bash commands to run experiments for section 4 in [1]
