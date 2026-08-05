@@ -34,6 +34,20 @@ pip install -e .
 python -m pip install gurobipy==11.0.0
 ```
 
+
+# Licensing of 3rd party content
+
+This repository contains the grayscale test image **Choupi** in resolution 4096x4096 in the subdirectory src/choupi, which shows the cat Choupi and was shot by Annika Schiemann. It has first been used in the article [1] below. The image is licensed under a [Creative Commons Attribution 4.0 International License][cc-by].
+
+[![CC BY 4.0][cc-by-sh]][cc-by]
+
+[![CC BY 4.0][cc-by-img]][cc-by]
+
+[cc-by]: http://creativecommons.org/licenses/by/4.0/
+[cc-by-img]: https://i.creativecommons.org/l/by/4.0/88x31.png
+[cc-by-sh]: https://img.shields.io/badge/License-CC%20BY%204.0-lightgrey.svg
+
+
 # Bash commands to run experiments for section 4 in [1]
 
 ## Test configuration 1
