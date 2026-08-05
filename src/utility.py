@@ -171,7 +171,7 @@ class RT0RectangleDofMap:
         for i in range(n_facets):
             dofs[i] = fem.locate_dofs_topological(
                 RT0, facet_dim, entities=np.array([i])
-            )
+            )[0]
         facet2dof_mat = csr_matrix(
             (np.ones((n_facets,), dtype=np.int32), (dofs, facets))
         )
