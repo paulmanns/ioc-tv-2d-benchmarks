@@ -4,7 +4,7 @@ SLIP algorithms for integer optimal control in 2D with TV-regularization from
 
 [1] Baraldi, Manns, Moesezahl, and Severitt. "Randomization and performance
 improvement for integer optimal control with total variation regularization."
-(2026)
+(under review) (2026)
 
 # Requirements / working configuration
 
